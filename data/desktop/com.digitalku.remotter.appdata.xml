@@ -16,15 +16,21 @@
   <description>
     <p>
       Remotter is a remote desktop client for checking customers' servers. It is
-      a fork of Remmina that connects over RDP, VNC and SSH.
+      a fork of Remmina that connects over RDP and VNC.
     </p>
     <ul>
+      <li>Quick Connect finds out by itself whether an address is an RDP or a
+        VNC server, with or without a port</li>
+      <li>History of every quick connection, saved connections, and a default
+        user per protocol</li>
+      <li>Log in from Remotter, or on the server's own Windows login screen</li>
       <li>Windows 7 and Windows Server 2008 R2 connect out of the box: TLS
         security level 0 is the default for RDP</li>
+      <li>The connection window grows to show the whole remote screen, as far
+        as your screen allows</li>
       <li>When a connection fails or drops, the whole report is shown: FreeRDP's
         error codes, what the server said, the security settings, the FreeRDP
         log and what to check next, ready to copy</li>
-      <li>A resolution setting under Quick Connect, remembered between runs</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.digitalku.remotter.desktop</launchable>
@@ -32,6 +38,20 @@
     <binary>remotter</binary>
     <mediatype>application/x-remmina</mediatype>
   </provides>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Quick Connect with Auto, and the history of connections</caption>
+      <image>https://flatpak.digitalku.com/screenshots/com.digitalku.remotter/0.2.0/main.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Login preferences: how RDP logs in, certificates and the default user</caption>
+      <image>https://flatpak.digitalku.com/screenshots/com.digitalku.remotter/0.2.0/login.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Saved connections, RDP and VNC</caption>
+      <image>https://flatpak.digitalku.com/screenshots/com.digitalku.remotter/0.2.0/saved.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/digitalku/remotter</url>
   <url type="bugtracker">https://github.com/digitalku/remotter/issues</url>
   <url type="vcs-browser">https://github.com/digitalku/remotter</url>
@@ -41,6 +61,22 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.0" date="2026-12-03">
+      <description>
+        <p>Quick Connect now finds out whether an address is RDP or VNC by itself
+          (Auto), with or without a port. SSH was removed: Remotter is for RDP and
+          VNC only.</p>
+        <ul>
+          <li>Preferences has a new Login tab: the default user per protocol (it
+            replaces Menu, Default user), whether RDP logs in from Remotter or on
+            the server's own Windows login screen, and an option to accept RDP
+            server certificates without asking</li>
+          <li>The connection window grows to show the whole remote screen</li>
+          <li>Error reports say how far a connection got, and give better hints
+            when a server requires NLA or closes the connection</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-03">
       <description>
         <p>First release, from Remmina 1.4.41: TLS security level 0 by default,

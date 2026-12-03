@@ -243,6 +243,11 @@ typedef struct _RemminaPref {
 	gint			quickconnect_resolution_mode;
 	gint			quickconnect_resolution_width;
 	gint			quickconnect_resolution_height;
+	/* Remotter: RDP asks for the login in Remotter (on, the default) or
+	 * opens the Windows login screen without NLA (off) */
+	gboolean		remotter_rdp_login_in_app;
+	/* Remotter: connect to RDP servers without checking their certificate */
+	gboolean		remotter_rdp_ignore_certificate;
 
 	/* Crypto */
 	gchar *			secret;

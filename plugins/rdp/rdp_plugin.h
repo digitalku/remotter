@@ -336,6 +336,17 @@ struct rf_context {
 	guint64 remotter_log_mark;
 	/* Remotter: the main loop ended because the user closed the connection */
 	gboolean remotter_local_abort;
+	/* Remotter: Preferences → Login → "Enter the RDP login in Remotter" is
+	 * off: no NLA, no credentials prompt, the Windows login screen instead */
+	gboolean remotter_windows_login;
+	/* Remotter: the furthest CONNECTION_STATE of this attempt (FreeRDP resets
+	 * its own to INITIAL when freerdp_connect() fails), and whether the
+	 * session had started, for the error report (rdp_errors.c) */
+	gint remotter_max_state;
+	gboolean remotter_in_session;
+	/* Remotter: Preferences → Login → "Accept RDP server certificates
+	 * without asking" */
+	gboolean remotter_ignore_certificate;
 
 	CliprdrClientContext *	cliprdr;
 	DispClientContext *	dispcontext;

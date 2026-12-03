@@ -44,6 +44,8 @@
 
 typedef struct _RemminaPrefDialogPriv {
 	GtkWidget *resolutions_list;
+	/* Remotter: the Login tab (remotter_default_user.c) */
+	GtkWidget *remotter_login_page;
 } RemminaPrefDialogPriv;
 
 typedef struct _RemminaPrefDialog {

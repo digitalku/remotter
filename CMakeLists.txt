@@ -43,7 +43,7 @@ project(
   DESCRIPTION "Remote desktop client for checking customers' servers"
   LANGUAGES C CXX
 )
-set(REMOTTER_VERSION "0.1.0")
+set(REMOTTER_VERSION "0.2.0")
 set(REMOTTER_BASE_REMMINA_VERSION "${Remmina_VERSION}")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)
@@ -60,6 +60,13 @@ include(FindPkgConfig)
 include(GNUInstallDirs)
 
 include(FindOptionalPackage)
+
+# Remotter: RDP and VNC only. Without libssh there is no SSH protocol, SSH
+# tunnel or SFTP (upstream's HAVE_LIBSSH guards), and VTE was only for the
+# SSH terminal. Declared here, before find_suggested_package(LIBSSH) in
+# src/ and plugins/ and option(WITH_VTE) in src/, so the default is OFF.
+option(WITH_LIBSSH "Add dependency to LIBSSH (SSH protocol and tunnel)" OFF)
+option(WITH_VTE "Build with support for VTE (SSH terminal)" OFF)
 include(ConfigOptions)
 include(GtkUpdateIconCache)
 include(CheckHasModule)

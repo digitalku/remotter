@@ -56,6 +56,7 @@
 #include "remmina_icon.h"
 #include "remmina_pref.h"
 #include "remmina_pref_dialog.h"
+#include "remotter_default_user.h"
 #include "remmina/remmina_trace_calls.h"
 #ifdef GDK_WINDOWING_WAYLAND
 	#include <gdk/gdkwayland.h>
@@ -367,6 +368,9 @@ void remmina_pref_on_dialog_destroy(GtkWidget *widget, gpointer user_data)
 	remmina_pref.vte_shortcutkey_decrease_font = remmina_key_chooser_get_keyval(gtk_button_get_label(remmina_pref_dialog->button_keyboard_decrease_font));
 	remmina_pref.vte_shortcutkey_search_text = remmina_key_chooser_get_keyval(gtk_button_get_label(remmina_pref_dialog->button_keyboard_search_text));
 
+	/* Remotter: the Login tab (RDP login in Remotter, default users) */
+	remotter_login_prefs_save(remmina_pref_dialog->priv->remotter_login_page);
+
 	remmina_pref_save();
 	remmina_pref_init();
 
@@ -434,13 +438,18 @@ static void remmina_pref_dialog_init(gboolean load_plugins)
 #endif
 
 #if !defined (HAVE_LIBVTE)
+	/* Remotter: the glade file has no "alignment_terminal" (upstream gave a
+	 * Gtk-CRITICAL here); the Terminal tab is hidden instead */
 	align = GTK_WIDGET(GET_OBJECT("alignment_terminal"));
-	gtk_widget_set_sensitive(align, FALSE);
+	if (align)
+		gtk_widget_set_sensitive(align, FALSE);
 #endif
 
 #if !defined (HAVE_LIBSSH)
+	/* Remotter: no "alignment_ssh" either; the SSH options tab is hidden */
 	align = GTK_WIDGET(GET_OBJECT("alignment_ssh"));
-	gtk_widget_set_sensitive(align, FALSE);
+	if (align)
+		gtk_widget_set_sensitive(align, FALSE);
 #endif
 
 	gtk_switch_set_active(GTK_SWITCH(remmina_pref_dialog->switch_options_remember_last_view_mode), remmina_pref.save_view_mode);
@@ -815,13 +824,34 @@ GtkWidget *remmina_pref_dialog_new(gint default_tab, GtkWindow *parent)
 
 		gtk_widget_set_halign(label, GTK_ALIGN_START);
 		gtk_widget_set_halign(button, GTK_ALIGN_START);
-		gtk_widget_set_tooltip_text(button, _("Open rdp://, vnc:// and ssh:// links and .remmina files with Remotter"));
+		gtk_widget_set_tooltip_text(button, _("Open rdp:// and vnc:// links and .remmina files with Remotter"));
 		g_signal_connect(button, "clicked", G_CALLBACK(remmina_pref_dialog_on_make_default_clicked), NULL);
 		gtk_grid_attach(grid, label, 0, 16, 1, 1);
 		gtk_grid_attach(grid, button, 1, 16, 2, 1);
 		gtk_widget_show(label);
 		gtk_widget_show(button);
 	}
+
+	/* Remotter: a Login tab right after General, with "Enter the RDP login in
+	 * Remotter" and the default users (the main menu's Default user…
+	 * moved here). Tab numbers passed in keep upstream's meaning. */
+	{
+		GtkWidget *page = remotter_login_prefs_new();
+		GtkWidget *tab = gtk_label_new(_("Login"));
+
+		gtk_widget_set_halign(tab, GTK_ALIGN_START);
+		remmina_pref_dialog->priv->remotter_login_page = page;
+		gtk_notebook_insert_page(remmina_pref_dialog->notebook_preferences, page, tab, 1);
+		gtk_container_child_set(GTK_CONTAINER(remmina_pref_dialog->notebook_preferences), page,
+					"tab-fill", FALSE, NULL);
+		if (default_tab >= 1)
+			default_tab++;
+	}
+
+	/* Remotter: no SSH (built without libssh and VTE): the SSH options and
+	 * Terminal tabs have nothing to set */
+	gtk_widget_hide(GTK_WIDGET(GET_OBJECT("scrolled_ssh")));
+	gtk_widget_hide(GTK_WIDGET(GET_OBJECT("scrolled_terminal")));
 
 	remmina_pref_dialog->filechooserbutton_options_datadir_path = GTK_FILE_CHOOSER(GET_OBJECT("filechooserbutton_options_datadir_path"));
 	remmina_pref_dialog->entry_options_file_name = GTK_ENTRY(GET_OBJECT("entry_options_file_name"));

@@ -5,8 +5,8 @@
 #
 # The GNOME runtime already carries GTK 3, libsecret, json-glib, OpenSSL,
 # GnuTLS, libgcrypt, curl, cups, krb5, PulseAudio and FFmpeg. Built here:
-# the tray indicator, libsodium, libssh, LibVNCServer, VTE for GTK 3, FreeRDP 3,
-# then Remotter.
+# the tray indicator, libsodium, LibVNCServer, FreeRDP 3, then Remotter.
+# Remotter has no SSH, so neither libssh nor VTE is built.
 app-id: com.digitalku.remotter
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -18,14 +18,12 @@ finish-args:
   - --socket=wayland
   - --socket=fallback-x11
   - --device=dri
-  # RDP, VNC and SSH
+  # RDP and VNC
   - --share=network
   # The remote computer's sound, over RDP
   - --socket=pulseaudio
   # Local printers offered to the remote Windows (RDP printer redirection)
   - --socket=cups
-  # Keys held by the desktop's SSH agent
-  - --socket=ssh-auth
   # Saved passwords, in the desktop keyring
   - --talk-name=org.freedesktop.secrets
   # The icon in the top bar
@@ -56,20 +54,6 @@ modules:
         url: https://download.libsodium.org/libsodium/releases/libsodium-1.0.20.tar.gz
         sha256: ebb65ef6ca439333c2bb41a0c1990587288da07f6c7fd07cb3a18cc18d30ce19
 
-  - name: libssh
-    buildsystem: cmake-ninja
-    builddir: true
-    config-opts:
-      - -DCMAKE_BUILD_TYPE=Release
-      - -DCMAKE_INSTALL_LIBDIR=lib
-      - -DWITH_EXAMPLES=OFF
-      - -DUNIT_TESTING=OFF
-      - -DWITH_SERVER=OFF
-    sources:
-      - type: archive
-        url: https://www.libssh.org/files/0.11/libssh-0.11.3.tar.xz
-        sha256: 7d8a1361bb094ec3f511964e78a5a4dba689b5986e112afabe4f4d0d6c6125c3
-
   - name: libvncserver
     buildsystem: cmake-ninja
     builddir: true
@@ -89,23 +73,6 @@ modules:
         url: https://github.com/LibVNC/libvncserver.git
         tag: LibVNCServer-0.9.15
         commit: 9b54b1ec32731bd23158ca014dc18014db4194c3
-
-  # The SSH terminal; the runtime has VTE for GTK 4 only
-  - name: vte
-    buildsystem: meson
-    config-opts:
-      - -Dgtk3=true
-      - -Dgtk4=false
-      - -Dgir=false
-      - -Dvapi=false
-      - -Dicu=false
-      - -Ddocs=false
-      - -D_systemd=false
-    sources:
-      - type: git
-        url: https://gitlab.gnome.org/GNOME/vte.git
-        tag: 0.78.7
-        commit: f5af90799923978cd41baa675cae5fd0f8309179
 
   # The RDP library alone: no clients, no server. MD4 and RC4 are FreeRDP's
   # own, so NLA (NTLM) works without OpenSSL's legacy provider.
@@ -165,6 +132,8 @@ modules:
       - -DCMAKE_BUILD_TYPE=Release
       - -DCMAKE_INSTALL_LIBDIR=lib
       - -DWITH_FREERDP3=ON
+      - -DWITH_LIBSSH=OFF
+      - -DWITH_VTE=OFF
       - -DWITH_MANPAGES=OFF
       - -DWITH_ICON_CACHE=OFF
       - -DWITH_UPDATE_DESKTOP_DB=OFF

@@ -729,6 +729,18 @@ static BOOL rf_keyboard_set_ime_status(rdpContext *context, UINT16 imeId, UINT32
 	return TRUE;
 }
 
+#if FREERDP_VERSION_MAJOR > 3 || (FREERDP_VERSION_MAJOR == 3 && FREERDP_VERSION_MINOR >= 27)
+#define REMOTTER_HAVE_STATE_CHANGED 1
+/* Remotter: remember how far the connection got (FreeRDP's thread) */
+static void remotter_rdp_on_state_changed(void *context, const StateChangedEventArgs *e)
+{
+	rfContext *rfi = (rfContext *)context;
+
+	if (rfi && e && (gint)e->newState > g_atomic_int_get(&rfi->remotter_max_state))
+		g_atomic_int_set(&rfi->remotter_max_state, (gint)e->newState);
+}
+#endif
+
 static BOOL remmina_rdp_pre_connect(freerdp *instance)
 {
 	TRACE_CALL(__func__);
@@ -747,6 +759,10 @@ static BOOL remmina_rdp_pre_connect(freerdp *instance)
 					 remmina_rdp_OnChannelConnectedEventHandler);
 	PubSub_SubscribeChannelDisconnected(instance->context->pubSub,
 						remmina_rdp_OnChannelDisconnectedEventHandler);
+#ifdef REMOTTER_HAVE_STATE_CHANGED
+	PubSub_UnsubscribeStateChanged(instance->context->pubSub, remotter_rdp_on_state_changed);
+	PubSub_SubscribeStateChanged(instance->context->pubSub, remotter_rdp_on_state_changed);
+#endif
 
 	if (!freerdp_client_load_addins(channels, settings))
 		return FALSE;
@@ -1014,6 +1030,11 @@ static BOOL remmina_rdp_authenticate_ex(freerdp* instance, char** username, char
 			if ((*username) && (*password)){
 				return true;
 			}
+			/* Remotter: with the RDP login not entered in Remotter, connect without
+			 * asking: FreeRDP goes on with no credentials and Windows
+			 * shows its own login screen */
+			if (rfi->remotter_windows_login && reason != AUTH_NLA)
+				return true;
 			key_title = _("Enter RDP authentication credentials");
 			key_user = "username";
 			key_domain = "domain";
@@ -1662,6 +1683,14 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 
 	/* Remotter: FreeRDP log lines from here on belong to this attempt */
 	rfi->remotter_log_mark = remotter_rdp_log_mark();
+	/* Remotter: Preferences → Login → "Enter the RDP login in Remotter"
+	 * (on when missing); off means the Windows login screen */
+	{
+		gchar *v = remmina_plugin_service->pref_get_value("remotter_rdp_login_in_app");
+
+		rfi->remotter_windows_login = v && g_ascii_strcasecmp(v, "false") == 0;
+		g_free(v);
+	}
 	rfi->remotter_local_abort = FALSE;
 
 	channels = rfi->clientContext.context.channels;
@@ -1849,6 +1878,13 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 	}
 
 	freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_AutoLogonEnabled, TRUE);
+	/* Remotter: for the Windows login screen, only log on by itself when the
+	 * profile has a password; otherwise Windows asks (with the user name
+	 * filled in, if the profile has one) */
+	if (rfi->remotter_windows_login) {
+		const gchar *pw = freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_Password);
+		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_AutoLogonEnabled, pw && *pw);
+	}
 
 	/**
 	 * Proxy support
@@ -1956,6 +1992,16 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 
 	/* Certificate ignore */
 	freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_IgnoreCertificate, remmina_plugin_service->file_get_int(remminafile, "cert_ignore", 0));
+	/* Remotter: Preferences → Login → "Accept RDP server certificates
+	 * without asking" overrides the profile */
+	{
+		gchar *v = remmina_plugin_service->pref_get_value("remotter_rdp_ignore_certificate");
+
+		rfi->remotter_ignore_certificate = v && g_ascii_strcasecmp(v, "true") == 0;
+		g_free(v);
+		if (rfi->remotter_ignore_certificate)
+			freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_IgnoreCertificate, TRUE);
+	}
 	freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_OldLicenseBehaviour, remmina_plugin_service->file_get_int(remminafile, "old-license", 0));
 	freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_AllowUnanouncedOrdersFromServer, remmina_plugin_service->file_get_int(remminafile, "relax-order-checks", 0));
 	freerdp_settings_set_uint32(rfi->clientContext.context.settings, FreeRDP_GlyphSupportLevel, (remmina_plugin_service->file_get_int(remminafile, "glyph-cache", 0) ? GLYPH_SUPPORT_FULL : GLYPH_SUPPORT_NONE));
@@ -2108,6 +2154,19 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 	} else {
 		/* This is "-nego" switch of xfreerdp */
 		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_NegotiateSecurityLayer, TRUE);
+	}
+
+	/* Remotter: the Windows login screen needs a session without NLA, which
+	 * would ask for the credentials before the session starts. Automatic
+	 * negotiation and NLA-only become TLS or Standard RDP security. */
+	if (rfi->remotter_windows_login) {
+		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_NlaSecurity, FALSE);
+		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_ExtSecurity, FALSE);
+		if (g_strcmp0(cs, "rdp") != 0 && g_strcmp0(cs, "tls") != 0) {
+			freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_RdpSecurity, TRUE);
+			freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_TlsSecurity, TRUE);
+			freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_NegotiateSecurityLayer, TRUE);
+		}
 	}
 
 	/* Remotter: an empty or missing "tls-seclevel" means OpenSSL security
@@ -2551,6 +2610,10 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 
 	gboolean orphaned;
 
+	/* Remotter: a new attempt (see rdp_errors.c) */
+	g_atomic_int_set(&rfi->remotter_max_state, 0);
+	rfi->remotter_in_session = FALSE;
+
 	if (!freerdp_connect(rfi->clientContext.context.instance)) {
 		orphaned = (GET_PLUGIN_DATA(rfi->protocol_widget) == NULL);
 		if (!orphaned) {
@@ -2699,6 +2762,7 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 
 	if (GET_PLUGIN_DATA(rfi->protocol_widget) == NULL) orphaned = true; else orphaned = false;
 	if (!orphaned && freerdp_get_last_error(&rfi->clientContext.context) == FREERDP_ERROR_SUCCESS && !rfi->user_cancelled) {
+		rfi->remotter_in_session = TRUE;        /* Remotter: rdp_errors.c */
 		remmina_rdp_main_loop(gp);
 
 		/* Remotter: a session the user did not close, which the server or

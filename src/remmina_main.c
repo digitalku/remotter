@@ -69,6 +69,7 @@
 #include "remmina_unlock.h"
 #include "remotter_history.h"
 #include "remotter_default_user.h"
+#include "remotter_autodetect.h"
 #include "remotter_theme.h"
 #include "remmina/remmina_trace_calls.h"
 
@@ -93,8 +94,7 @@ enum {
 static
 const gchar *supported_mime_types[] = {
 	"x-scheme-handler/rdp",
-	"x-scheme-handler/spice",
-	"x-scheme-handler/vnc",
+	"x-scheme-handler/vnc",     /* Remotter: no SPICE */
 	"x-scheme-handler/remmina",
 	"application/x-remmina",
 	NULL
@@ -103,8 +103,6 @@ const gchar *supported_mime_types[] = {
 static GActionEntry app_actions[] = {
 	{ "about",	 remmina_main_on_action_application_about,	 NULL, NULL, NULL },
 	{ "default",	 remmina_main_on_action_application_default,	 NULL, NULL, NULL },
-	/* Remotter */
-	{ "defaultuser", remmina_main_on_action_default_user,		 NULL, NULL, NULL },
 	{ "mpchange",	 remmina_main_on_action_application_mpchange,	 NULL, NULL, NULL },
 	{ "plugins",	 remmina_main_on_action_application_plugins,	 NULL, NULL, NULL },
 	{ "preferences", remmina_main_on_action_application_preferences, "i",  NULL, NULL },
@@ -139,9 +137,15 @@ static GtkTargetEntry remmina_drop_types[] =
 	{ "text/uri-list", 0, 1 }
 };
 
+/* Remotter: the id of Quick Connect's "Auto" protocol entry */
+#define REMOTTER_QC_AUTO "AUTO"
+/* Remotter: set while Auto is looking for the protocol */
+static GCancellable *qc_detect_cancel;
+
 static char *quick_connect_plugin_list[] =
 {
-	"RDP", "VNC", "SSH"
+	/* Remotter: RDP and VNC only (no SSH) */
+	"RDP", "VNC"
 };
 
 /**
@@ -206,6 +210,11 @@ void remmina_main_destroy(void)
 	TRACE_CALL(__func__);
 
 	if (remminamain) {
+		/* Remotter: an Auto detection still running opens nothing */
+		if (qc_detect_cancel) {
+			g_cancellable_cancel(qc_detect_cancel);
+			g_clear_object(&qc_detect_cancel);
+		}
 		if (remminamain->window)
 			gtk_widget_destroy(GTK_WIDGET(remminamain->window));
 
@@ -1298,17 +1307,6 @@ void remmina_main_on_action_application_default(GSimpleAction *action, GVariant 
 	remmina_main_set_as_default_client();
 }
 
-/* Remotter: the menu's Default user… */
-void remmina_main_on_action_default_user(GSimpleAction *action, GVariant *param, gpointer data)
-{
-	TRACE_CALL(__func__);
-	if (remmina_pref_get_boolean("use_primary_password")
-	    && remmina_pref_get_boolean("lock_edit")
-	    && remmina_unlock_new(remminamain->window) == 0)
-		return;
-	remotter_default_user_dialog_show(remminamain->window);
-}
-
 void remmina_main_on_action_application_quit(GSimpleAction *action, GVariant *param, gpointer data)
 {
 	// Called by quit signal in remmina_main.glade
@@ -1587,7 +1585,7 @@ static void remmina_main_history_reload(void);
 /* Open an unsaved connection, fill in the protocol's default user, and
  * record it in History */
 static void remmina_main_quickconnect_open(const gchar *protocol, const gchar *server,
-					   gint res_mode, gint res_w, gint res_h)
+					   gint res_mode, gint res_w, gint res_h, const gchar *autodetect_note)
 {
 	TRACE_CALL(__func__);
 	RemminaFile *remminafile;
@@ -1609,6 +1607,9 @@ static void remmina_main_quickconnect_open(const gchar *protocol, const gchar *s
 		}
 	}
 	remotter_default_user_apply(remminafile, protocol);
+	/* What Auto found, for the error report (remotter_error_report.c) */
+	if (autodetect_note)
+		remmina_file_set_string(remminafile, "remotter_autodetect", autodetect_note);
 
 	remotter_history_add(protocol, server, res_mode, res_w, res_h);
 	remmina_main_history_reload();
@@ -1666,9 +1667,15 @@ static void remmina_main_history_reload(void)
 	for (l = entries; l; l = l->next) {
 		RemotterHistoryEntry *e = l->data;
 		RemminaProtocolPlugin *plugin = (RemminaProtocolPlugin *)remmina_plugin_manager_get_plugin(REMMINA_PLUGIN_TYPE_PROTOCOL, e->protocol);
-		GDateTime *dt = g_date_time_new_from_unix_local(e->last_used);
-		gchar *when = dt ? g_date_time_format(dt, "%Y-%m-%d %H:%M") : g_strdup("");
-		gchar *res = rt_resolution_text(e->resolution_mode, e->resolution_width, e->resolution_height);
+		GDateTime *dt;
+		gchar *when, *res;
+
+		/* Remotter: entries of a protocol that is gone (SSH) are not shown */
+		if (!plugin)
+			continue;
+		dt = g_date_time_new_from_unix_local(e->last_used);
+		when = dt ? g_date_time_format(dt, "%Y-%m-%d %H:%M") : g_strdup("");
+		res = rt_resolution_text(e->resolution_mode, e->resolution_width, e->resolution_height);
 
 		gtk_list_store_append(rt_history.store, &iter);
 		gtk_list_store_set(rt_history.store, &iter,
@@ -1744,7 +1751,7 @@ static void rt_history_connect(void)
 	if (kioskmode && kioskmode == TRUE)
 		return;
 	if (rt_history_selected(&protocol, &server, &mode, &w, &h))
-		remmina_main_quickconnect_open(protocol, server, mode, w, h);
+		remmina_main_quickconnect_open(protocol, server, mode, w, h, NULL);
 	g_free(protocol);
 	g_free(server);
 }
@@ -1972,7 +1979,8 @@ static void remmina_main_qc_update_connect_button(GtkEditable *editable, gpointe
 		return;
 	}
 	text = g_strstrip(g_strdup(gtk_entry_get_text(remminamain->entry_quick_connect_server)));
-	gtk_widget_set_sensitive(GTK_WIDGET(remminamain->button_quick_connect), text[0] != '\0');
+	gtk_widget_set_sensitive(GTK_WIDGET(remminamain->button_quick_connect),
+				 text[0] != '\0' && !qc_detect_cancel); /* Remotter: not while Auto looks */
 	g_free(text);
 	/* The same text filters the History tab */
 	if (rt_history.filter)
@@ -2139,6 +2147,40 @@ static void remmina_main_qc_resolution_init(void)
 	g_signal_connect(remminamain->spin_quick_connect_res_height, "value-changed", G_CALLBACK(remmina_main_qc_resolution_changed), NULL);
 }
 
+/* ---- Remotter: Quick Connect's Auto protocol ---- */
+
+static void remmina_main_qc_detect_ui(gboolean detecting)
+{
+	GtkEntry *entry;
+
+	if (!remminamain || !remminamain->button_quick_connect)
+		return;
+	entry = remminamain->entry_quick_connect_server;
+	gtk_button_set_label(remminamain->button_quick_connect, detecting ? _("Detecting…") : _("Connect"));
+	gtk_widget_set_sensitive(GTK_WIDGET(remminamain->combo_quick_connect_protocol), !detecting);
+	gtk_widget_set_sensitive(GTK_WIDGET(remminamain->button_quick_connect),
+				 !detecting && entry && *gtk_entry_get_text(entry));
+}
+
+static void remmina_main_qc_detect_done(const gchar *protocol, const gchar *server,
+					const gchar *note, gpointer user_data)
+{
+	TRACE_CALL(__func__);
+	g_clear_object(&qc_detect_cancel);
+	remmina_main_qc_detect_ui(FALSE);
+	remmina_main_quickconnect_open(protocol, server, remmina_pref.quickconnect_resolution_mode,
+				       remmina_pref.quickconnect_resolution_width,
+				       remmina_pref.quickconnect_resolution_height, note);
+}
+
+static void remmina_main_qc_detect_begin(const gchar *server)
+{
+	TRACE_CALL(__func__);
+	qc_detect_cancel = g_cancellable_new();
+	remmina_main_qc_detect_ui(TRUE);
+	remotter_autodetect_start(server, qc_detect_cancel, remmina_main_qc_detect_done, NULL);
+}
+
 static gboolean remmina_main_quickconnect(void)
 {
 	TRACE_CALL(__func__);
@@ -2147,8 +2189,11 @@ static gboolean remmina_main_quickconnect(void)
 	gchar *qcp;
 
 
-	/* Save quick connect protocol if different from the previous one */
-	qcp = gtk_combo_box_text_get_active_text(remminamain->combo_quick_connect_protocol);
+	/* Save quick connect protocol if different from the previous one
+	 * (Remotter: by id, which is the protocol name, or "AUTO") */
+	if (qc_detect_cancel)
+		return FALSE;   /* Auto is still looking */
+	qcp = g_strdup(gtk_combo_box_get_active_id(GTK_COMBO_BOX(remminamain->combo_quick_connect_protocol)));
 	if (qcp && strcmp(qcp, remmina_pref.last_quickconnect_protocol) != 0) {
 		g_free(remmina_pref.last_quickconnect_protocol);
 		remmina_pref.last_quickconnect_protocol = g_strdup(qcp);
@@ -2187,10 +2232,19 @@ static gboolean remmina_main_quickconnect(void)
 			g_stpcpy(server, server_trimmed);
 	g_strfreev(strings);
 
+	/* Remotter: Auto finds the protocol first, then opens */
+	if (g_strcmp0(qcp, REMOTTER_QC_AUTO) == 0) {
+		remmina_main_qc_detect_begin(server);
+		g_free(server);
+		g_free(server_trimmed);
+		g_free(qcp);
+		return FALSE;
+	}
+
 	/* Remotter: the resolution chosen under the quick connect bar */
 	remmina_main_quickconnect_open(qcp, server, remmina_pref.quickconnect_resolution_mode,
 				       remmina_pref.quickconnect_resolution_width,
-				       remmina_pref.quickconnect_resolution_height);
+				       remmina_pref.quickconnect_resolution_height, NULL);
 	g_free(server);
 	g_free(server_trimmed);
 	g_free(qcp);
@@ -2406,12 +2460,15 @@ static void remmina_main_init(void)
 
 	/* Add available quick connect protocols to remminamain->combo_quick_connect_protocol */
 	qcp_idx = qcp_actidx = 0;
+	/* Remotter: "Auto" first, and selected at every start (the owner's
+	 * choice), whatever was picked last: RDP or VNC, found by
+	 * remotter_autodetect.c */
+	gtk_combo_box_text_append(remminamain->combo_quick_connect_protocol, REMOTTER_QC_AUTO, _("Auto"));
+	qcp_idx++;
 	for (i = 0; i < sizeof(quick_connect_plugin_list) / sizeof(quick_connect_plugin_list[0]); i++) {
 		name = quick_connect_plugin_list[i];
 		if (remmina_plugin_manager_get_plugin(REMMINA_PLUGIN_TYPE_PROTOCOL, name)) {
 			gtk_combo_box_text_append(remminamain->combo_quick_connect_protocol, name, name);
-			if (remmina_pref.last_quickconnect_protocol != NULL && strcmp(name, remmina_pref.last_quickconnect_protocol) == 0)
-				qcp_actidx = qcp_idx;
 			qcp_idx++;
 		}
 	}

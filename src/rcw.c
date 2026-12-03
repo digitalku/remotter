@@ -111,6 +111,7 @@ struct _RemminaConnectionWindowPriv {
 	guint						tar_eventsource;                // timeout
 	guint						hidetb_eventsource;             // timeout
 	guint						dwp_eventsourceid;              // timeout
+	guint						remotter_grow_eventsource;      // Remotter: timeout
 
 	GtkWidget *					toolbar;
 	GtkWidget *					grid;
@@ -771,6 +772,10 @@ static void rcw_destroy(GtkWidget *widget, gpointer data)
 	if (priv->dwp_eventsourceid) {
 		g_source_remove(priv->dwp_eventsourceid);
 		priv->dwp_eventsourceid = 0;
+	}
+	if (priv->remotter_grow_eventsource) {
+		g_source_remove(priv->remotter_grow_eventsource);
+		priv->remotter_grow_eventsource = 0;
 	}
 
 	/* There is no need to destroy priv->floating_toolbar_widget,
@@ -4207,11 +4212,14 @@ static void rcw_ftb_multimon_move_toolbar(RemminaConnectionWindowPriv *priv) {
 	GdkRectangle rec_monref;
 	int area_width = 0, area_height = 0;
 	GtkWidget* tboverlay = priv->overlay_ftb_fr;
-	GdkDisplay* d = gtk_widget_get_display(tboverlay);
+	GdkDisplay* d;
 
-	if (!priv->multi_mon) {
+	/* Remotter: the floating toolbar only exists in fullscreen; upstream
+	 * asked for its display first, a Gtk-CRITICAL on every connection */
+	if (!priv->multi_mon || !tboverlay) {
 		return;
 	}
+	d = gtk_widget_get_display(tboverlay);
 
 	if (remmina_pref.toolbar_fix_position_multimon == FALSE) {
 		REMMINA_DEBUG("Toolbar position adjustment not active");
@@ -4756,6 +4764,74 @@ static gboolean rcw_delayed_window_present(gpointer user_data)
 	return G_SOURCE_REMOVE;
 }
 
+/* Remotter: when the remote screen is larger than the window (a fixed
+ * resolution such as 1024x768 in a window opened at 640x480), grow the
+ * window so all of it shows, up to the monitor's work area: only a screen
+ * that is too small leaves it cut off. The window never shrinks, and is
+ * left alone when maximized, tiled or fullscreen, and when the remote
+ * screen is scaled or follows the window size (dynamic resolution). */
+static gboolean rcw_remotter_grow_to_desktop(gpointer data)
+{
+	TRACE_CALL(__func__);
+	RemminaConnectionWindow *cnnwin = (RemminaConnectionWindow *)data;
+	RemminaConnectionObject *cnnobj;
+	GdkWindow *gdkwin;
+	GdkMonitor *monitor;
+	GdkRectangle workarea;
+	GtkAllocation ca;
+	gint dw, dh, ww, wh, tw, th;
+
+	cnnwin->priv->remotter_grow_eventsource = 0;
+
+	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin)) || !cnnobj->connected)
+		return G_SOURCE_REMOVE;
+	if (cnnwin->priv->view_mode != SCROLLED_WINDOW_MODE ||
+	    !cnnobj->scrolled_container || !GTK_IS_SCROLLED_WINDOW(cnnobj->scrolled_container))
+		return G_SOURCE_REMOVE;
+	if (get_current_allowed_scale_mode(cnnobj, NULL, NULL) != REMMINA_PROTOCOL_WIDGET_SCALE_MODE_NONE)
+		return G_SOURCE_REMOVE;
+	gdkwin = gtk_widget_get_window(GTK_WIDGET(cnnwin));
+	if (!gdkwin || (gdk_window_get_state(gdkwin) &
+			(GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED)))
+		return G_SOURCE_REMOVE;
+
+	rco_get_desktop_size(cnnobj, &dw, &dh);
+	gtk_window_get_size(GTK_WINDOW(cnnwin), &ww, &wh);
+	gtk_widget_get_allocation(cnnobj->scrolled_container, &ca);
+	if (dw <= 0 || dh <= 0 || ca.width <= 1 || ca.height <= 1)
+		return G_SOURCE_REMOVE;
+	if (ca.width >= dw && ca.height >= dh)
+		return G_SOURCE_REMOVE;         /* it all shows already */
+
+	/* The window minus the scrolled area is the header bar and tabs */
+	tw = dw + ww - ca.width;
+	th = dh + wh - ca.height;
+	monitor = gdk_display_get_monitor_at_window(gdk_window_get_display(gdkwin), gdkwin);
+	if (monitor) {
+		gdk_monitor_get_workarea(monitor, &workarea);
+		if (workarea.width > 0 && workarea.height > 0) {
+			tw = MIN(tw, workarea.width);
+			th = MIN(th, workarea.height);
+		}
+	}
+	tw = MAX(tw, ww);
+	th = MAX(th, wh);
+	if (tw != ww || th != wh) {
+		REMMINA_DEBUG("Growing the window from %dx%d to %dx%d for a %dx%d remote screen", ww, wh, tw, th, dw, dh);
+		gtk_window_resize(GTK_WINDOW(cnnwin), tw, th);
+	}
+	return G_SOURCE_REMOVE;
+}
+
+static void rcw_remotter_schedule_grow(RemminaConnectionWindow *cnnwin)
+{
+	if (!cnnwin || !cnnwin->priv)
+		return;
+	if (cnnwin->priv->remotter_grow_eventsource)
+		g_source_remove(cnnwin->priv->remotter_grow_eventsource);
+	cnnwin->priv->remotter_grow_eventsource = g_timeout_add(300, rcw_remotter_grow_to_desktop, cnnwin);
+}
+
 static void rco_on_connect(RemminaProtocolWidget *gp, RemminaConnectionObject *cnnobj)
 {
 	TRACE_CALL(__func__);
@@ -4800,6 +4876,9 @@ static void rco_on_connect(RemminaProtocolWidget *gp, RemminaConnectionObject *c
 	REMMINA_DEBUG("Trying to present the window");
 	/* Try to present window */
 	cnnobj->cnnwin->priv->dwp_eventsourceid = g_timeout_add(200, rcw_delayed_window_present, (gpointer)cnnobj->cnnwin);
+
+	/* Remotter: make room for the whole remote screen */
+	rcw_remotter_schedule_grow(cnnobj->cnnwin);
 }
 
 static void cb_lasterror_confirmed(void *cbdata, int btn)
@@ -4876,6 +4955,9 @@ static void rco_on_desktop_resize(RemminaProtocolWidget *gp, gpointer data)
 
 	if (cnnobj && cnnobj->cnnwin && cnnobj->cnnwin->priv->view_mode != SCROLLED_WINDOW_MODE)
 		rco_check_resize(cnnobj);
+	/* Remotter: the server changed its screen size: make room for it */
+	else if (cnnobj && cnnobj->cnnwin)
+		rcw_remotter_schedule_grow(cnnobj->cnnwin);
 }
 
 static void rco_on_update_align(RemminaProtocolWidget *gp, gpointer data)

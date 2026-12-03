@@ -216,7 +216,8 @@ static const gchar *yes_no(BOOL b)
 }
 
 /* What to look at next, for the errors customer service meets most */
-static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *settings)
+static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *settings, gboolean windows_login,
+			 CONNECTION_STATE state, gboolean in_session)
 {
 	UINT32 type = e & 0xFFFF;
 	UINT32 cls = (e >> 16) & 0xFFFF;
@@ -232,6 +233,24 @@ static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *se
 			break;
 		case ERRCONNECT_CONNECT_FAILED:
 		case ERRCONNECT_CONNECT_TRANSPORT_FAILED:
+			/* Remotter: past negotiation, the server did accept: it closed
+			 * the connection later, which needs other hints */
+			if (in_session) {
+				g_string_append_printf(h, _("- The connection to %s port %u was lost during the session: the network dropped, or the server closed it.\n"),
+						       host ? host : "", port);
+				g_string_append(h, _("- Connect again. If it keeps happening, check the network to the VPS and the VPS’s Event Viewer: Applications and Services Logs → Microsoft → Windows → RemoteDesktopServices-RdpCoreTS.\n"));
+				break;
+			}
+			if (state > CONNECTION_STATE_NEGO) {
+				g_string_append_printf(h, _("- The server on %s port %u accepted the connection, then closed it while the session was being set up (stage: %s).\n"),
+						       host ? host : "", port, freerdp_state_string(state));
+				if (windows_login)
+					g_string_append(h, _("- “Enter the RDP login in Remotter” is off (Preferences → Login), so this connection had no NLA and no user name or password. "
+							     "Some servers close such connections: turn the option on and connect again.\n"));
+				g_string_append(h, _("- Connect again: a server that is busy, still starting, or restarting Remote Desktop Services drops new connections for a moment.\n"));
+				g_string_append(h, _("- If it keeps happening, the VPS’s Event Viewer says why it closed the connection: Applications and Services Logs → Microsoft → Windows → RemoteDesktopServices-RdpCoreTS.\n"));
+				break;
+			}
 			g_string_append_printf(h, _("- Nothing accepted a connection on %s port %u.\n"), host ? host : "", port);
 			g_string_append(h, _("- Check that the VPS is running (console in the panel), that the RDP port is right (3389 unless it was changed), and that no firewall blocks it.\n"));
 			g_string_append(h, _("- On the VPS: Remote Desktop must be allowed (System Properties → Remote) and the “TermService” service running.\n"));
@@ -258,7 +277,7 @@ static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *se
 			break;
 		case ERRCONNECT_CONNECT_CANCELLED:
 			g_string_append(h, _("- The server asked for a user name and password (NLA) and the login prompt was cancelled. Connect again and enter them.\n"));
-			g_string_append(h, _("- To skip the prompt for Quick Connect, set a user for RDP in Menu → Default user.\n"));
+			g_string_append(h, _("- To skip the prompt for Quick Connect, set a user for RDP in Preferences → Login → Default user.\n"));
 			break;
 		case ERRCONNECT_ACTIVATION_TIMEOUT:
 			g_string_append(h, _("- The server took too long to start the session. It may be overloaded or still booting: try again in a minute.\n"));
@@ -266,6 +285,24 @@ static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *se
 		default:
 			break;
 		}
+	}
+
+	/* Remotter: the Windows login screen turns NLA off, which servers that
+	 * require NLA refuse during negotiation */
+#ifndef ERRCONNECT_HYBRID_REQUIRED_BY_SERVER
+#define ERRCONNECT_HYBRID_REQUIRED_BY_SERVER 0x0000001E /* FreeRDP 3.31 */
+#endif
+	if (cls == FREERDP_ERROR_CONNECT_CLASS &&
+	    (type == ERRCONNECT_HYBRID_REQUIRED_BY_SERVER || type == ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED)) {
+		if (windows_login)
+			g_string_append(h, _("- “Enter the RDP login in Remotter” is off (Preferences → Login), so Remotter "
+					     "opens the Windows login screen without NLA. "
+					     "This server only allows connections with Network Level Authentication: "
+					     "turn the option on and connect again, or on the VPS untick “Allow connections only from "
+					     "computers running Remote Desktop with Network Level Authentication” (System Properties → Remote).\n"));
+		else if (type == ERRCONNECT_HYBRID_REQUIRED_BY_SERVER)
+			g_string_append(h, _("- This server only allows connections with Network Level Authentication. "
+					     "Set “Security protocol negotiation” in the profile’s Advanced tab to automatic or NLA.\n"));
 	}
 
 	switch (errinfo) {
@@ -305,6 +342,12 @@ gchar *remotter_rdp_error_details(rfContext *rfi, UINT32 e)
 	RemminaFile *remminafile = remmina_plugin_service->protocol_plugin_get_file(rfi->protocol_widget);
 	GString *out = g_string_new(NULL);
 	UINT32 errinfo = context->instance ? freerdp_error_info(context->instance) : 0;
+	/* Remotter: how far the connection got. FreeRDP's own state is back to
+	 * INITIAL after a failed freerdp_connect(), so the furthest state seen
+	 * through its StateChanged event (rdp_plugin.c) counts too. */
+	CONNECTION_STATE state = freerdp_get_state(context);
+	if ((gint)state < g_atomic_int_get(&rfi->remotter_max_state))
+		state = (CONNECTION_STATE)g_atomic_int_get(&rfi->remotter_max_state);
 	const gchar *s, *user, *domain, *security;
 	int maj = 0, min = 0, rev = 0;
 
@@ -329,6 +372,12 @@ gchar *remotter_rdp_error_details(rfContext *rfi, UINT32 e)
 		g_string_append_printf(out, "  %-22s %s\n", _("RD Gateway:"), s ? s : "?");
 	}
 
+	/* Remotter: Preferences → Login */
+	g_string_append_printf(out, "  %-22s %s\n", _("Login:"),
+			       rfi->remotter_windows_login
+			       ? _("Windows login screen (Preferences → Login), NLA off")
+			       : _("Remotter asks for the credentials when needed"));
+
 	security = remmina_plugin_service->file_get_string(remminafile, "security");
 	g_string_append_printf(out, "  %-22s %s\n", _("Security (profile):"),
 			       (security && *security) ? security : _("automatic negotiation"));
@@ -341,21 +390,26 @@ gchar *remotter_rdp_error_details(rfContext *rfi, UINT32 e)
 			       yes_no(freerdp_settings_get_bool(settings, FreeRDP_NegotiateSecurityLayer)));
 	g_string_append_printf(out, "  %-22s ", _("Requested protocols:"));
 	/* FreeRDP fills this in during negotiation: 0 before it means nothing
-	 * was sent yet, unless the profile asked for Standard RDP security */
+	 * was sent yet, unless the profile asked for Standard RDP security.
+	 * Remotter: past negotiation (state), a 0 was just not kept. */
 	if (freerdp_settings_get_uint32(settings, FreeRDP_RequestedProtocols) == 0 &&
 	    !rfi->connected && g_strcmp0(security, "rdp") != 0)
-		g_string_append(out, _("(negotiation did not start)"));
+		g_string_append(out, state > CONNECTION_STATE_NEGO ? _("(not recorded)") : _("(negotiation did not start)"));
 	else
 		append_protocols(out, freerdp_settings_get_uint32(settings, FreeRDP_RequestedProtocols));
 	g_string_append_printf(out, "\n  %-22s ", _("Server chose:"));
 	if (rfi->connected || freerdp_settings_get_uint32(settings, FreeRDP_SelectedProtocol))
 		append_protocols(out, freerdp_settings_get_uint32(settings, FreeRDP_SelectedProtocol));
 	else
-		g_string_append(out, _("(negotiation did not finish)"));
+		g_string_append(out, state > CONNECTION_STATE_NEGO ? _("(not recorded)") : _("(negotiation did not finish)"));
+	/* Remotter: how far the connection got */
+	g_string_append_printf(out, "\n  %-22s %s", _("Stage reached:"), freerdp_state_string(state));
 	g_string_append_printf(out, "\n  %-22s %u\n", _("TLS security level:"),
 			       freerdp_settings_get_uint32(settings, FreeRDP_TlsSecLevel));
-	g_string_append_printf(out, "  %-22s %s\n", _("Ignore certificate:"),
-			       yes_no(freerdp_settings_get_bool(settings, FreeRDP_IgnoreCertificate)));
+	/* Remotter: say where "yes" comes from */
+	g_string_append_printf(out, "  %-22s %s%s\n", _("Ignore certificate:"),
+			       yes_no(freerdp_settings_get_bool(settings, FreeRDP_IgnoreCertificate)),
+			       rfi->remotter_ignore_certificate ? _(" (Preferences → Login)") : "");
 	g_string_append_printf(out, "  %-22s %u\n", _("Colour depth:"),
 			       freerdp_settings_get_uint32(settings, FreeRDP_ColorDepth));
 	g_string_append_printf(out, "  %-22s %ux%u\n", _("Desktop size:"),
@@ -389,7 +443,7 @@ gchar *remotter_rdp_error_details(rfContext *rfi, UINT32 e)
 	if (rfi->postconnect_error != REMMINA_POSTCONNECT_ERROR_OK)
 		g_string_append_printf(out, "  %-22s %d\n", _("Post-connect error:"), (int)rfi->postconnect_error);
 
-	append_hints(out, e, errinfo, settings);
+	append_hints(out, e, errinfo, settings, rfi->remotter_windows_login, state, rfi->remotter_in_session);
 
 	g_string_append(out, _("\nFreeRDP log (oldest first)\n"));
 	append_log_since(out, rfi->remotter_log_mark);

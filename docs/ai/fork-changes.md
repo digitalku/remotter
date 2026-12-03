@@ -44,7 +44,7 @@ failure.
     set the latter.
 - `src/remotter_error_report.c` / `.h` (new): the core side, for every
   protocol. `remotter_error_report_build()` adds time, profile and its file,
-  protocol, server, user, SSH tunnel, resolution and this computer (OS,
+  protocol, server, user, what Auto found, resolution and this computer (OS,
   kernel, GTK, Wayland/X11, Flatpak) to the plugin's message. Reports are
   appended to `~/.local/share/remotter/connection-errors.log` and to the debug
   window. `remotter_error_dialog_run()` is the dialog form.
@@ -62,7 +62,7 @@ failure.
   GtkBuilder connects them (an upstream bug: their switches did nothing).
 
 The message convention: a plugin's error is `headline`, optionally followed by
-a blank line and technical details. VNC and SSH give a headline only; the core
+a blank line and technical details. VNC gives a headline only; the core
 report still adds the connection context.
 
 ## 3. Quick Connect resolution
@@ -79,7 +79,8 @@ report still adds the connection context.
 - `src/remmina_pref.c` / `.h`: `quickconnect_resolution_mode`, `_width`,
   `_height` in `[remmina_pref]` (defaults: initial window size, 1280×720).
 - `src/remmina_main.h`: the row's widgets.
-- Quick Connect offers RDP, VNC and SSH only (`quick_connect_plugin_list`).
+- Quick Connect offers Auto, RDP and VNC (`quick_connect_plugin_list`, and
+  the Auto entry, 3f).
 
 ## 3b. Remotter's own look
 
@@ -118,8 +119,18 @@ The owner asked for an interface that does not look like Remmina.
     button; its icon toolbar is hidden.
   - Fit window computes the new size from the window and the scrolled area,
     not from the toolbar's size.
+  - The window grows to show the whole remote screen:
+    `rcw_remotter_grow_to_desktop()`, scheduled 300 ms after `connect` and
+    after `desktop-resize` (`rcw_remotter_schedule_grow()`,
+    `priv->remotter_grow_eventsource`). It uses the same size sum as Fit
+    window, clamped to the monitor's work area, and only grows. Skipped when
+    the window is maximized, tiled or fullscreen, and when the remote screen
+    is scaled or follows the window (dynamic resolution).
   - `rcw_toolbar_fullscreen()` asks the window, not the hidden tool item, for
     its `GdkWindow`.
+  - `rcw_ftb_multimon_move_toolbar()` returns before asking for the display
+    of a floating toolbar that does not exist (upstream gave a Gtk-CRITICAL
+    on every connection in a window).
   - New `priv` fields `toolitem_minimize`, `toolitem_reconnect`,
     `toolitem_disconnect`.
 - Error panel and dialog: "Technical details" starts closed.
@@ -142,24 +153,110 @@ The owner asked for an interface that does not look like Remmina.
     the quick connect text, with Connect, Save to Saved…, Remove and Clear
     history. Double-click connects. Save to Saved… opens the profile editor
     filled in from the entry (name = server, default user name and domain).
-  - Main menu: **Default user…** (`main.defaultuser`). Make default is
-    hidden there and moved to Preferences.
+  - Main menu: Make default is hidden there and moved to Preferences. (The
+    menu's Default user… was removed: it is Preferences → Login now, 3e.)
   - `remmina_main_set_as_default_client()`: the old menu action's body,
     public, for Preferences.
 - `src/remotter_default_user.c` / `.h` (new): one default user per protocol
-  (RDP, VNC, SSH), each a hidden profile
+  (RDP, VNC), each a hidden profile
   `$XDG_CONFIG_HOME/remotter/default-user-<protocol>.remmina` (mode 600), so
   the password goes to the keyring or is encrypted like any profile's. Keys:
   `username`, `password`, `domain` (RDP), `remotter_use_for_quickconnect`.
-  The dialog has a tab per protocol; `remotter_default_user_apply()` fills
-  a Quick Connect profile when the protocol's switch is on. If the server
-  refuses, the usual login prompt appears.
+  Edited in Preferences → Login (3e), a tab per protocol;
+  `remotter_default_user_apply()` fills a Quick Connect profile when the
+  protocol's switch is on. If the server refuses, the usual login prompt
+  appears.
 - `src/remmina_file_editor.c`: a new profile that already has a name keeps it
   (upstream always wrote "Quick Connect").
 - `src/remmina_file.c`: `remmina_file_get_datetime()` returns "Never" for a
   profile that was never connected (upstream showed 2009-10-16).
 - `src/remmina_pref_dialog.c`: "Default application" row with **Make Remotter
   the default** at the bottom of the General tab (`grid_options`, row 16).
+
+## 3f. Quick Connect's Auto protocol
+
+- `src/remotter_autodetect.c` / `.h` (new): `remotter_autodetect_start()`
+  opens a TCP connection (GIO, async, 5 s for connecting and 5 s for the
+  answer), sends an X.224 Connection Request and reads the first bytes:
+  `RFB` is VNC (the server speaks first), `03 00` (TPKT) is RDP. Without a
+  port it probes 3389 and 5900 at once, and RDP on 3389 decides at once;
+  with a port it probes that port. Nothing recognised: RDP, so the RDP error
+  report shows the failure. The note it returns says what each probe found.
+  `RDP_DEFAULT_PORT` / `VNC_DEFAULT_PORT` can be overridden at compile time
+  for testing.
+- `src/remmina_main.c`: an "Auto" entry (id `AUTO`) first in the protocol
+  list, selected at every start whatever was picked last (the owner's
+  choice; `last_quickconnect_protocol` is still saved but not used to
+  select). Connect with Auto
+  runs `remmina_main_qc_detect_begin()` (button "Detecting…", protocol list
+  and button insensitive) and `remmina_main_qc_detect_done()` opens the
+  connection with the protocol found. `remmina_main_quickconnect_open()`
+  stores the note as `remotter_autodetect` in the unsaved profile; History
+  records the protocol found. The protocol is saved by combo id now.
+  Closing the main window cancels a detection.
+- `src/remotter_error_report.c`: an "Auto:" row with that note.
+
+## 3e. Preferences → Login: RDP login in Remotter, and default users
+
+- `src/remotter_default_user.c`: `remotter_login_prefs_new()` builds the
+  tab: **Enter the RDP login in Remotter** (on by default: upstream's
+  behaviour, NLA and the credentials form) with an explanation of on and
+  off, then the default user per protocol (the old Default user dialog's
+  pages). Off means the Windows login screen (below). While the switch is
+  off, the RDP page is greyed out with a note. `remotter_login_prefs_save()`
+  stores both when Preferences closes. `remotter_default_user_apply()` and
+  `_get_names()` give nothing for RDP while the switch is off.
+- `src/remmina_pref_dialog.c`: the tab is inserted right after General
+  (`priv->remotter_login_page`); a tab number passed in (`-p N`, the
+  `app.preferences` action) still means upstream's tab. Saved from
+  `remmina_pref_on_dialog_destroy()` before `remmina_pref_save()`.
+- `src/remmina_pref.c` / `.h`: `remotter_rdp_login_in_app` in
+  `[remmina_pref]`, TRUE when missing.
+- `plugins/rdp/rdp_plugin.c`: `rfi->remotter_windows_login` is TRUE when
+  `remotter_rdp_login_in_app` is `false` (read with `pref_get_value()` in
+  `remmina_rdp_main()`). Then:
+  - NLA and EXT security off; automatic negotiation or NLA-only become
+    RDP + TLS with negotiation (a profile set to TLS or RDP keeps it).
+  - `remmina_rdp_authenticate_ex()` returns TRUE for `AUTH_TLS` / `AUTH_RDP`
+    without the credentials form; FreeRDP then goes on with no credentials
+    (`AUTH_NO_CREDENTIALS`) and Windows shows its login screen.
+  - `FreeRDP_AutoLogonEnabled` only when the profile has a password, so a
+    saved user name without password is filled in on the login screen.
+  - A user name and password saved in a profile are still sent.
+- **Accept RDP server certificates without asking** (off by default), the
+  second switch in the tab: `remotter_rdp_ignore_certificate` in
+  `[remmina_pref]`; `remmina_rdp_main()` reads it with `pref_get_value()`
+  (`rfi->remotter_ignore_certificate`) and sets `FreeRDP_IgnoreCertificate`
+  over the profile's `cert_ignore`, so FreeRDP skips the check and Remotter's
+  certificate questions. The report's "Ignore certificate:" says
+  "(Preferences → Login)" then.
+- `plugins/rdp/rdp_errors.c`: a "Login:" line in the details; for
+  `ERRCONNECT_HYBRID_REQUIRED_BY_SERVER` (FreeRDP 3.31+, defined if missing)
+  and failed security negotiation with the switch off, a hint that names the
+  switch and the VPS's NLA setting; with it on, HYBRID_REQUIRED (a profile
+  set to TLS or RDP) gets its own hint.
+  The CONNECT_CANCELLED hint points to Preferences → Login.
+- Connection stage in the report: FreeRDP sets its state back to INITIAL
+  when `freerdp_connect()` fails, so `remmina_rdp_pre_connect()` subscribes
+  to its `StateChanged` event (FreeRDP 3.27+) and keeps the furthest state
+  in `rfi->remotter_max_state`; `rfi->remotter_in_session` is set when the
+  main loop starts. The report shows "Stage reached:", and
+  CONNECT_FAILED / CONNECT_TRANSPORT_FAILED get hints by stage: refused
+  (negotiation not finished), accepted then closed during setup (with the
+  login switch hint), or lost during the session. "Requested protocols" /
+  "Server chose" say "(not recorded)" past negotiation instead of "did not
+  start".
+
+## 3g. Screenshots
+
+- `data/desktop/com.digitalku.remotter.appdata.xml` lists screenshots at
+  `https://flatpak.digitalku.com/screenshots/com.digitalku.remotter/<version>/`
+  (main, login, saved). The files live in digitalku-flatpak's
+  `site/screenshots/`, which `upload.sh` sends with the site. A new set goes
+  in a new version folder, so caches never show an old picture under a new
+  name. They are dark-theme Broadway captures (the canvas, saved as PNG from
+  the browser) with documentation addresses, on the README's gradient. The
+  owner's rule: no error report in a store screenshot.
 
 ## 3d. Dark mode and the Flatpak
 
@@ -179,7 +276,23 @@ The owner asked for an interface that does not look like Remmina.
 - `CMakeLists.txt`: the git revision comes from `.remotter-git-revision` when
   there is no `.git` (written by `packaging/flatpak/source.sh`).
 
-## 4. RDP, VNC and SSH only
+## 4. RDP and VNC only
+
+- No SSH at all: `CMakeLists.txt` declares `option(WITH_LIBSSH … OFF)` and
+  `option(WITH_VTE … OFF)` before `src/` and `plugins/` look for them, so
+  upstream's `HAVE_LIBSSH` / `HAVE_LIBVTE` guards compile out the SSH
+  protocol, the SSH tunnel (profile editor tab, protocol widget), SFTP and
+  the terminal. The Flatpak builds neither libssh nor VTE and has no
+  `--socket=ssh-auth`.
+- `src/remmina_pref_dialog.c`: the SSH options and Terminal tabs are hidden;
+  upstream's no-VTE/no-libssh code set `alignment_terminal` /
+  `alignment_ssh` insensitive, which the glade file lacks (Gtk-CRITICAL):
+  now only when they exist.
+- `src/remmina_main.c`: History hides entries whose protocol is not there
+  (older SSH entries); the "Make default" mime list has no SPICE.
+- `src/remotter_error_report.c`: no "SSH tunnel:" row.
+- Desktop files: no `ssh` keyword or `x-scheme-handler/ssh`. `--help` shows
+  RDP and VNC examples only.
 
 - Deleted: `plugins/exec`, `gvnc`, `kwallet`, `python_wrapper`, `spice`,
   `telepathy`, `tool_hello_world`, `www`, `x2go`; their blocks in
@@ -215,7 +328,7 @@ The owner asked for an interface that does not look like Remmina.
 - User-visible "Remmina" in C string literals and glade files → "Remotter"
   (URLs to Remmina's wiki and GitLab kept as they were).
 - `G_LOG_DOMAIN` `remotter`.
-- Version: `REMOTTER_VERSION` 0.1.0, shown in About with the base Remmina
+- Version: `REMOTTER_VERSION` (0.2.0), shown in About with the base Remmina
   version (`REMOTTER_BASE_REMMINA_VERSION`).
 - About: Digitalku copyright line above Remmina's, website
   github.com/digitalku/remotter.

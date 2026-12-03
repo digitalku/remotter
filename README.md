@@ -7,18 +7,18 @@
 
 <p align="center">
   <b>The remote desktop client for checking customers' servers.</b><br>
-  RDP, VNC and SSH, Windows 7 out of the box, and an error report that tells you <i>why</i>.
+  RDP and VNC, found automatically, Windows 7 out of the box, and an error report that tells you <i>why</i>.
 </p>
 
 <p align="center">
   <a href="https://flatpak.digitalku.com/com.digitalku.remotter.flatpakref"><img alt="Install from flatpak.digitalku.com" src="https://img.shields.io/badge/Flatpak-flatpak.digitalku.com-4F46E5?logo=flatpak&logoColor=white"></a>
-  <a href="https://github.com/digitalku/remotter/releases/tag/v0.1.0"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-22D3EE"></a>
+  <a href="https://github.com/digitalku/remotter/releases/tag/v0.2.0"><img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-22D3EE"></a>
   <img alt="Linux" src="https://img.shields.io/badge/platform-Linux-A855F7?logo=linux&logoColor=white">
   <a href="COPYING"><img alt="GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-6366F1"></a>
 </p>
 
 <p align="center">
-  <img alt="Remotter: Quick connect with History, and a full connection error report" src="docs/images/hero.png" width="900">
+  <img alt="Remotter: Quick connect with Auto and History, and the Login preferences" src="docs/images/hero.png" width="900">
 </p>
 
 ---
@@ -45,8 +45,12 @@ by [Digitalku](https://digitalku.com).
   you pick stays for the next start.
 - 🕘 **History and Saved.** Every quick connection is listed in History; save
   one to Saved when the customer becomes a regular.
-- 🔑 **Default user per protocol.** Set the usual RDP, VNC and SSH accounts
-  once; Quick Connect and History log in with them.
+- 🔍 **Auto protocol.** Type an address, with or without a port: Remotter
+  finds out whether it is RDP or VNC before connecting.
+- 🔑 **Default user per protocol.** Set the usual RDP and VNC accounts
+  once in Preferences → Login; Quick Connect and History log in with them.
+- 🪟 **Windows login screen.** Optionally skip Remotter's login form and log
+  in on the server's own Windows login screen instead.
 - 🌗 **Follows your desktop.** Dark or light as GNOME is set, a tray icon in the
   top bar, and one menu instead of a wall of toolbar buttons.
 - 🔒 **No telemetry.** No statistics, no news feed, no calls home; passwords
@@ -71,7 +75,7 @@ to open it in your software centre.
 <img alt="A connection error report with FreeRDP's error code, hints and log" src="docs/images/error-report.png">
 
 The headline says what happened. *Technical details* holds the rest: the
-connection (profile, server, user, resolution, SSH tunnel), the RDP security
+connection (profile, server, user, resolution, what Auto found), the RDP security
 layers and the TLS level used, the FreeRDP error with its name and meaning, the
 server's own reason when it ended a session, hints for the common cases
 (nothing listening, TLS handshake, wrong password, NLA, licensing), and the
@@ -89,22 +93,31 @@ History remembers every quick connection with its protocol, resolution and
 time; double-click to connect again, or **Save to Saved…** to make it a
 profile. The address field filters both lists as you type.
 
-### Default user
+### Login and default user
 
 <p align="center">
-  <img alt="The Default User dialog" src="docs/images/default-user.png" width="520">
+  <img alt="Preferences, Login tab" src="docs/images/login.png" width="620">
 </p>
 
-One account per protocol, kept in the desktop keyring like any saved password.
-If a server refuses it, Remotter asks for credentials as usual.
+In Preferences → Login: one account per protocol, kept in the desktop keyring
+like any saved password. If a server refuses it, Remotter asks for credentials
+as usual.
+
+The same tab has **Accept RDP server certificates without asking** (off by
+default: turn it on to skip the certificate question, also after a VPS was
+reinstalled) and **Enter the RDP login in Remotter** (on by default). Turn it
+off to log in on the server's own Windows login screen instead: RDP then
+connects without NLA and without Remotter's login form, and the default RDP
+user is not used. A server that only allows Network Level Authentication
+refuses this, and the error report says so.
 
 ## Build from source
 
 Remotter is C, GTK 3 and CMake. On Ubuntu 26.04:
 
 ```sh
-sudo apt install cmake ninja-build gettext scdoc freerdp3-dev libssh-dev \
-  libvte-2.91-dev libsodium-dev libjson-glib-dev libsecret-1-dev \
+sudo apt install cmake ninja-build gettext scdoc freerdp3-dev \
+  libsodium-dev libjson-glib-dev libsecret-1-dev \
   libsoup-3.0-dev libcurl4-openssl-dev libvncserver-dev \
   libayatana-appindicator3-dev libgcrypt20-dev libgtk-3-dev libxkbfile-dev \
   libcups2-dev libavahi-ui-gtk3-dev libssl-dev libfuse3-dev

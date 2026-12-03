@@ -81,6 +81,8 @@ list(
   "remotter_history.h"
   "remotter_default_user.c"
   "remotter_default_user.h"
+  "remotter_autodetect.c"
+  "remotter_autodetect.h"
   "remotter_theme.c"
   "remotter_theme.h"
   "remmina_plugin_manager.c"

@@ -6,8 +6,8 @@ Only the parts Remotter's work touches. File names keep upstream's
 ## Start-up
 
 - `src/remmina.c`: `main()`, the `GtkApplication` (`com.digitalku.remotter`),
-  command-line options, `remmina_on_startup()` (registers the built-in SSH
-  protocol, loads plugins, preferences, the tray icon).
+  command-line options, `remmina_on_startup()` (loads plugins, preferences,
+  the tray icon; the built-in SSH protocol is compiled out, no libssh).
 - `src/remmina_exec.c`: what each command-line action does (open main window,
   connect to a file or URI, quit).
 - `src/remmina_pref.c` / `.h`: the global `remmina_pref` struct, loaded from
@@ -30,7 +30,8 @@ Only the parts Remotter's work touches. File names keep upstream's
   Common keys: `name`, `protocol`, `server`, `username`, `domain`,
   `resolution_mode` (`RemminaProtocolWidgetResolutionMode` in
   `src/include/remmina/types.h`), `resolution_width`, `resolution_height`,
-  `ssh_tunnel_*`. RDP keys include `security` and `tls-seclevel`.
+  `ssh_tunnel_*` (unused: no SSH tunnel in Remotter). RDP keys include
+  `security` and `tls-seclevel`.
 - `src/remmina_file_editor.c`: the profile editor; plugin settings are drawn
   from each plugin's `RemminaProtocolSetting` arrays.
 - `src/remmina_file_manager.c`: the data folder and listing profiles.
@@ -52,7 +53,8 @@ Only the parts Remotter's work touches. File names keep upstream's
 - `src/remotter_error_report.c`: builds, saves and shows full error reports.
 - `src/remotter_history.c`: the Quick Connect history file.
 - `src/remotter_default_user.c`: the per-protocol default user, as hidden
-  profiles in the config folder, and its dialog.
+  profiles in the config folder, and Preferences' Login tab (Windows login
+  screen switch and the default users).
 
 ## Plugins
 
@@ -62,8 +64,9 @@ Only the parts Remotter's work touches. File names keep upstream's
   all plugins are built in-tree, so that is acceptable, but prefer not to.
 - `src/remmina_plugin_manager.c`: loads `*.so` from
   `<libdir>/remotter/plugins` and `~/.config/remotter/plugins`.
-- `src/remmina_ssh_plugin.c` (+ `remmina_ssh.c`): SSH, built into the core,
-  using libssh and VTE.
+- `src/remmina_ssh_plugin.c` (+ `remmina_ssh.c`, `remmina_sftp*`): SSH, kept
+  for upstream merges but compiled out (`WITH_LIBSSH=OFF`, `WITH_VTE=OFF`).
+- `src/remotter_autodetect.c`: Quick Connect's Auto protocol (RDP or VNC).
 - `plugins/vnc/`: VNC through libvncclient.
 - `plugins/secret/`: password storage in the desktop keyring (libsecret).
 - `plugins/rdp/`: RDP through FreeRDP 3.

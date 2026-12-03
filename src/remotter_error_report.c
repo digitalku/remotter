@@ -133,15 +133,12 @@ gchar *remotter_error_report_build(RemminaFile *file, const gchar *message)
 		} else {
 			ROW(_("User:"), _("(asked when connecting)"));
 		}
-		if (remmina_file_get_int(file, "ssh_tunnel_enabled", FALSE)) {
-			const gchar *sshs = remmina_file_get_string(file, "ssh_tunnel_server");
-			const gchar *sshu = remmina_file_get_string(file, "ssh_tunnel_username");
-			tmp = g_strdup_printf(_("yes, through %s as %s"), (sshs && *sshs) ? sshs : _("the server itself"),
-					      (sshu && *sshu) ? sshu : "?");
-			ROW(_("SSH tunnel:"), tmp);
-			g_free(tmp);
-		} else {
-			ROW(_("SSH tunnel:"), _("no"));
+		/* Remotter: no SSH tunnel any more (built without libssh); what
+		 * Quick Connect's Auto found, when it chose the protocol */
+		{
+			const gchar *autodetect = remmina_file_get_string(file, "remotter_autodetect");
+			if (autodetect && *autodetect)
+				ROW(_("Auto:"), autodetect);
 		}
 		ROW(_("Resolution:"), resolution_text(file, &res_owned));
 		g_free(res_owned);

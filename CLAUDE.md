@@ -9,9 +9,17 @@ Read this file, then `docs/ai/fork-changes.md` before changing anything.
 
 ## What Remotter is
 
-- **Protocols: RDP, VNC and SSH only.** SPICE, WWW, X2Go, GVNC, EXEC, KWallet,
-  the Python wrapper, Telepathy, SFTP, Local Terminal and the VNC listener
+- **Protocols: RDP and VNC only.** SSH is gone entirely: the build has
+  `WITH_LIBSSH=OFF` and `WITH_VTE=OFF` (defaults in `CMakeLists.txt`), so
+  there is no SSH protocol, SSH tunnel or SFTP. SPICE, WWW, X2Go, GVNC, EXEC,
+  KWallet, the Python wrapper, Telepathy, Local Terminal and the VNC listener
   were removed or unregistered. Do not bring them back unless asked.
+- **Preferences → Login → "Accept RDP server certificates without asking"**
+  (off by default) sets FreeRDP's IgnoreCertificate for every RDP connection.
+- **Quick Connect's Auto protocol** (selected at every start): `src/remotter_autodetect.c`
+  probes the address (no port: 3389 and 5900 at once; with a port: that
+  port) and picks RDP or VNC; when nothing answers it tries RDP, and the
+  error report's "Auto:" line says what the probes found.
 - **English only.** `po/` was deleted and the build has no translations.
   Keep `_()` around user-visible strings anyway (upstream style), but never add
   `.po` files or `Name[xx]=` lines.
@@ -26,8 +34,13 @@ Read this file, then `docs/ai/fork-changes.md` before changing anything.
   preferences and restored on the next start, and a **Connect** button.
 - **History, Saved, Default user.** Under the quick connect form, History
   (default tab, every Quick Connect) and Saved (profiles); a History entry can
-  be saved as a profile. Menu → Default user… sets a user name and password
+  be saved as a profile. Preferences → Login sets a user name and password
   per protocol that Quick Connect and History use.
+- **Preferences → Login → "Enter the RDP login in Remotter" (on by
+  default).** On: Remotter's credentials form / default user, with NLA.
+  Off: RDP connects without NLA and without that form, so the server's own
+  Windows login screen appears, and the RDP default user is not used.
+  Servers that require NLA refuse that, and the error report says so.
 - **It must not look like Remmina.** The main window is a quick connect form
   above "Saved connections"; the connection window has a header bar with one
   menu button instead of the icon toolbar on the side (fullscreen: the same
@@ -47,7 +60,7 @@ Read this file, then `docs/ai/fork-changes.md` before changing anything.
 | Plugin dir | `<libdir>/remotter/plugins` |
 | Data dir | `<datadir>/remotter/` |
 | Secret schema | `com.digitalku.remotter.Password` |
-| Version | `REMOTTER_VERSION` in `CMakeLists.txt` (0.1.0); Remmina's stays in `project()` |
+| Version | `REMOTTER_VERSION` in `CMakeLists.txt` (0.2.0); Remmina's stays in `project()` |
 
 Remotter must never read or write Remmina's own settings, profiles or
 keyring entries, and must be able to run beside an installed Remmina.
@@ -73,8 +86,8 @@ keyring entries, and must be able to run beside an installed Remmina.
 Build dependencies (the owner installs them, with sudo):
 
 ```sh
-sudo apt install cmake ninja-build gettext scdoc freerdp3-dev libssh-dev \
-  libvte-2.91-dev libsodium-dev libjson-glib-dev libsecret-1-dev \
+sudo apt install cmake ninja-build gettext scdoc freerdp3-dev \
+  libsodium-dev libjson-glib-dev libsecret-1-dev \
   libsoup-3.0-dev libcurl4-openssl-dev libvncserver-dev \
   libayatana-appindicator3-dev libgcrypt20-dev libgtk-3-dev libxkbfile-dev \
   libcups2-dev libavahi-ui-gtk3-dev libssl-dev libfuse3-dev
@@ -106,7 +119,12 @@ with its icon and tray icon), built from `scratch/build-home`:
 ninja -C scratch/build-home install          # update it after a change
 gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor   # after icon changes
 ninja -C scratch/build-home uninstall        # remove it
+gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor   # after uninstall too
 ```
+
+Without that last refresh the stale cache still lists the removed
+`com.digitalku.remotter` icons, so GTK and the shell look for them in
+`~/.local` and show no icon at all, even for the Flatpak.
 
 `~/.local/share/icons/hicolor/icon-theme.cache` exists on this laptop (made
 by another app); without refreshing it, GTK and the shell keep the old icons.
@@ -136,10 +154,16 @@ Broadway's limits: combo and menu popups do not draw (and a broken popup can
 keep the input grab, so clicks elsewhere seem dead: open a fresh window),
 `type` text does not arrive (send single `key` presses; `.` works, `:` does
 not), and there is no monitor, so "initial window size" becomes 0x0 and FreeRDP refuses it
-(use a profile with a fixed `resolution_width`/`height`). Stop the processes
-with `kill $(pgrep -x remotter)`, never `pkill -f remotter` (it matches the
-shell running it). On this laptop, ports 3389 and 3390 are GNOME Remote
-Desktop, a real RDP server; port 3399 is free for "connection refused".
+(use a profile with a fixed `resolution_width`/`height`). Give the test
+instance its own app ID (`--gapplication-app-id=com.digitalku.remotter.broadway`),
+never `.test`, which the owner uses for their own local run. Stop only that
+instance: kill a `pgrep -x remotter` PID after checking that
+`/proc/<pid>/cmdline` holds that app ID. Never `kill $(pgrep -x remotter)` or
+"every PID but one": the owner may have started a Remotter meanwhile, and it
+gets killed (it happened). Never `pkill -f`/`pgrep -f` with a pattern that is
+in your own command line (it matches the shell and kills it). On this laptop,
+ports 3389 and 3390 are GNOME Remote Desktop, a real RDP server; port 3399 is
+free for "connection refused".
 
 ## Icons
 
@@ -154,9 +178,9 @@ has the whole sequence; never Flathub). In this repository:
 
 - `packaging/flatpak/com.digitalku.remotter.yml`: GNOME 51 runtime; builds
   libayatana-appindicator (Flathub's shared-modules recipe, copied into
-  `packaging/flatpak/shared-modules/`), libsodium, libssh, LibVNCServer,
-  VTE 0.78 for GTK 3 and FreeRDP 3 (library only, internal MD4/RC4 so NLA
-  needs no OpenSSL legacy provider), then Remotter.
+  `packaging/flatpak/shared-modules/`), libsodium, LibVNCServer and
+  FreeRDP 3 (library only, internal MD4/RC4 so NLA needs no OpenSSL legacy
+  provider), then Remotter (no libssh, no VTE).
 - `packaging/flatpak/build-local.sh`: the working tree, installed for the
   user from the remote `remotter-local`.
 - `packaging/flatpak/build-release.sh`: a tagged release (`v<REMOTTER_VERSION>`,
