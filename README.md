@@ -33,24 +33,23 @@ by [Digitalku](https://digitalku.com).
 
 ## Highlights
 
-- 🖥️ **Windows 7 works out of the box.** RDP uses OpenSSL security level 0
-  unless a profile says otherwise, so Windows 7 and Windows Server 2008 R2,
-  which only speak TLS 1.0, connect without touching a setting.
-- 🔍 **Errors you can act on.** A failed or dropped connection opens a full
-  report: FreeRDP's error code and what it means, what the server said, the
-  security settings that were tried, the FreeRDP log of that attempt, and a
-  short list of what to check next. One click copies it; every report is also
-  kept in `~/.local/share/remotter/connection-errors.log`.
-- ⚡ **Quick connect first.** Protocol, address, **Connect**. The resolution
-  you pick stays for the next start.
+- ⚡ **Type an address, press Connect.** **Auto** finds out whether the
+  server speaks RDP or VNC, with or without a port. The resolution you pick
+  stays for the next start, and the window grows to show the whole remote
+  screen.
 - 🕘 **History and Saved.** Every quick connection is listed in History; save
   one to Saved when the customer becomes a regular.
-- 🔍 **Auto protocol.** Type an address, with or without a port: Remotter
-  finds out whether it is RDP or VNC before connecting.
 - 🔑 **Default user per protocol.** Set the usual RDP and VNC accounts
   once in Preferences → Login; Quick Connect and History log in with them.
 - 🪟 **Windows login screen.** Optionally skip Remotter's login form and log
   in on the server's own Windows login screen instead.
+- 🖥️ **Windows 7 works out of the box.** RDP uses OpenSSL security level 0
+  unless a profile says otherwise, so Windows 7 and Windows Server 2008 R2,
+  which only speak TLS 1.0, connect without touching a setting.
+- 🔍 **Answers when something is wrong.** If a server cannot be reached, the
+  report says why: FreeRDP's error code and what it means, what the server
+  said, the settings that were tried, the log of that attempt, and what to
+  check next, ready to copy into a ticket.
 - 🌗 **Follows your desktop.** Dark or light as GNOME is set, a tray icon in the
   top bar, and one menu instead of a wall of toolbar buttons.
 - 🔒 **No telemetry.** No statistics, no news feed, no calls home; passwords
@@ -69,18 +68,6 @@ Or click **[Install](https://flatpak.digitalku.com/com.digitalku.remotter.flatpa
 to open it in your software centre.
 
 ## A closer look
-
-### When a connection fails
-
-<img alt="A connection error report with FreeRDP's error code, hints and log" src="docs/images/error-report.png">
-
-The headline says what happened. *Technical details* holds the rest: the
-connection (profile, server, user, resolution, what Auto found), the RDP security
-layers and the TLS level used, the FreeRDP error with its name and meaning, the
-server's own reason when it ended a session, hints for the common cases
-(nothing listening, TLS handshake, wrong password, NLA, licensing), and the
-FreeRDP log lines of that attempt. **Copy report** puts all of it on the
-clipboard, ready for a ticket or a chat with a colleague.
 
 ### History and Saved
 
@@ -110,6 +97,17 @@ off to log in on the server's own Windows login screen instead: RDP then
 connects without NLA and without Remotter's login form, and the default RDP
 user is not used. A server that only allows Network Level Authentication
 refuses this, and the error report says so.
+
+### When a server cannot be reached
+
+Instead of a one-line message, Remotter opens a report. Its headline says what
+happened, and *Technical details* holds the rest: the
+connection (profile, server, user, resolution, what Auto found), the RDP security
+layers and the TLS level used, the FreeRDP error with its name and meaning, the
+server's own reason when it ended a session, hints for the common cases
+(nothing listening, TLS handshake, wrong password, NLA, licensing), and the
+FreeRDP log lines of that attempt. **Copy report** puts all of it on the
+clipboard, ready for a ticket or a chat with a colleague.
 
 ## Build from source
 
