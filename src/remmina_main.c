@@ -38,6 +38,7 @@
 
 #include "config.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <gio/gio.h>
 #ifndef __APPLE__
 #include <gio/gdesktopappinfo.h>
@@ -66,6 +67,8 @@
 #include "remmina_mpchange.h"
 #include "remmina_external_tools.h"
 #include "remmina_unlock.h"
+#include "remotter_history.h"
+#include "remotter_default_user.h"
 #include "remmina/remmina_trace_calls.h"
 
 static RemminaMain *remminamain;
@@ -99,6 +102,8 @@ const gchar *supported_mime_types[] = {
 static GActionEntry app_actions[] = {
 	{ "about",	 remmina_main_on_action_application_about,	 NULL, NULL, NULL },
 	{ "default",	 remmina_main_on_action_application_default,	 NULL, NULL, NULL },
+	/* Remotter */
+	{ "defaultuser", remmina_main_on_action_default_user,		 NULL, NULL, NULL },
 	{ "mpchange",	 remmina_main_on_action_application_mpchange,	 NULL, NULL, NULL },
 	{ "plugins",	 remmina_main_on_action_application_plugins,	 NULL, NULL, NULL },
 	{ "preferences", remmina_main_on_action_application_preferences, "i",  NULL, NULL },
@@ -135,7 +140,7 @@ static GtkTargetEntry remmina_drop_types[] =
 
 static char *quick_connect_plugin_list[] =
 {
-	"RDP", "VNC", "SSH", "NX", "SPICE", "X2GO"
+	"RDP", "VNC", "SSH"
 };
 
 /**
@@ -290,7 +295,7 @@ static void remmina_main_show_snap_welcome()
 	else
 		shown_once = TRUE;
 
-	g_print("Remmina is compiled as a SNAP package.\n");
+	g_print("Remotter is compiled as a SNAP package.\n");
 	remmina_secret_plugin = remmina_plugin_manager_get_secret_plugin();
 	if (remmina_secret_plugin == NULL) {
 		g_print("  but we can’t find the secret plugin inside the SNAP.\n");
@@ -303,7 +308,7 @@ static void remmina_main_show_snap_welcome()
 	}
 
 	if (need_snap_interface_connections && !remmina_pref.prevent_snap_welcome_message) {
-		dlgbuilder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_snap_info_dialog.glade");
+		dlgbuilder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_snap_info_dialog.glade");
 		dsa = GTK_WIDGET(gtk_builder_get_object(dlgbuilder, "dontshowagain"));
 		if (dlgbuilder) {
 			parent = remmina_main_get_window();
@@ -366,15 +371,15 @@ static void remmina_main_load_file_list_callback(RemminaFile *remminafile, gpoin
 	store = GTK_LIST_STORE(user_data);
 	gchar *datetime;
 	if (remmina_pref_get_boolean("status_check")){
-		status_icon = "org.remmina.Remmina-status-grey";
+		status_icon = "com.digitalku.remotter-status-grey";
 		if (g_hash_table_contains(remminamain->network_states, remminafile->filename)){
 			gchar* result = (gchar*)g_hash_table_lookup(remminamain->network_states, remminafile->filename);
 			if (result != NULL){
 				if (strncmp("Yes", result, strlen("Yes")) == 0){
-					status_icon = "org.remmina.Remmina-status-green";
+					status_icon = "com.digitalku.remotter-status-green";
 				}
 				else if (strncmp("No", result, strlen("No")) == 0){
-					status_icon = "org.remmina.Remmina-status-red";
+					status_icon = "com.digitalku.remotter-status-red";
 				}
 			}
 		}
@@ -509,15 +514,15 @@ static void remmina_main_load_file_tree_callback(RemminaFile *remminafile, gpoin
 	gchar *datetime = NULL;
 	gchar* status_icon = "";
 	if (remmina_pref_get_boolean("status_check")){
-		status_icon = "org.remmina.Remmina-status-grey";
+		status_icon = "com.digitalku.remotter-status-grey";
 		if (g_hash_table_contains(remminamain->network_states, remminafile->filename)){
 			gchar* result = (gchar*)g_hash_table_lookup(remminamain->network_states, remminafile->filename);
 			if (result != NULL){
 				if (strncmp("Yes", result, strlen("Yes")) == 0){
-					status_icon = "org.remmina.Remmina-status-green";
+					status_icon = "com.digitalku.remotter-status-green";
 				}
 				else if (strncmp("No", result, strlen("No")) == 0){
-					status_icon = "org.remmina.Remmina-status-red";
+					status_icon = "com.digitalku.remotter-status-red";
 				}
 			}
 		}
@@ -1252,11 +1257,13 @@ void remmina_main_on_action_application_preferences(GSimpleAction *action, GVari
 	gtk_widget_show(widget);	
 }
 
-void remmina_main_on_action_application_default(GSimpleAction *action, GVariant *param, gpointer data)
+/* Remotter: also called from Preferences, where the menu item moved.
+ * Returns FALSE when the desktop file cannot be found or a type failed. */
+gboolean remmina_main_set_as_default_client(void)
 {
 	TRACE_CALL(__func__);
+	gboolean ok = TRUE;
 #ifndef __APPLE__
-	g_autoptr(GError) error = NULL;
 	GDesktopAppInfo *desktop_info;
 	GAppInfo *info = NULL;
 	g_autofree gchar *id = g_strconcat(REMMINA_APP_ID, ".desktop", NULL);
@@ -1264,20 +1271,41 @@ void remmina_main_on_action_application_default(GSimpleAction *action, GVariant 
 
 	desktop_info = g_desktop_app_info_new(id);
 	if (!desktop_info)
-		return;
+		return FALSE;
 
 	info = G_APP_INFO(desktop_info);
 
 	for (i = 0; supported_mime_types[i]; i++) {
-		if (!g_app_info_set_as_default_for_type(info, supported_mime_types[i], &error))
+		g_autoptr(GError) error = NULL;
+		if (!g_app_info_set_as_default_for_type(info, supported_mime_types[i], &error)) {
 			g_warning("Failed to set '%s' as the default application for secondary content type '%s': %s",
 				  g_app_info_get_name(info), supported_mime_types[i], error->message);
-		else
+			ok = FALSE;
+		} else
 			g_debug("Set '%s' as the default application for '%s'",
 				g_app_info_get_name(info),
 				supported_mime_types[i]);
 	}
+	g_object_unref(desktop_info);
 #endif
+	return ok;
+}
+
+void remmina_main_on_action_application_default(GSimpleAction *action, GVariant *param, gpointer data)
+{
+	TRACE_CALL(__func__);
+	remmina_main_set_as_default_client();
+}
+
+/* Remotter: the menu's Default user… */
+void remmina_main_on_action_default_user(GSimpleAction *action, GVariant *param, gpointer data)
+{
+	TRACE_CALL(__func__);
+	if (remmina_pref_get_boolean("use_primary_password")
+	    && remmina_pref_get_boolean("lock_edit")
+	    && remmina_unlock_new(remminamain->window) == 0)
+		return;
+	remotter_default_user_dialog_show(remminamain->window);
 }
 
 void remmina_main_on_action_application_quit(GSimpleAction *action, GVariant *param, gpointer data)
@@ -1309,10 +1337,10 @@ void remmina_main_toggle_password_view(GtkWidget *widget, gpointer data)
 
 	if (visible) {
 		gtk_entry_set_visibility(GTK_ENTRY(widget), FALSE);
-		gtk_entry_set_icon_from_icon_name(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, "org.remmina.Remmina-password-reveal-symbolic");
+		gtk_entry_set_icon_from_icon_name(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, "com.digitalku.remotter-password-reveal-symbolic");
 	} else {
 		gtk_entry_set_visibility(GTK_ENTRY(widget), TRUE);
-		gtk_entry_set_icon_from_icon_name(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, "org.remmina.Remmina-password-conceal-symbolic");
+		gtk_entry_set_icon_from_icon_name(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, "com.digitalku.remotter-password-conceal-symbolic");
 	}
 }
 
@@ -1445,7 +1473,7 @@ void remmina_main_on_action_tools_export(GSimpleAction *action, GVariant *param,
 	remminafile = remmina_file_load(remminamain->priv->selected_filename);
 	if (remminafile == NULL) {
 		dialog = gtk_message_dialog_new(remminamain->window, GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_OK,
-						_("Remmina couldn't export."));
+						_("Remotter couldn't export."));
 		g_signal_connect(G_OBJECT(dialog), "response", G_CALLBACK(gtk_widget_destroy), NULL);
 		gtk_widget_show(dialog);
 		return;
@@ -1500,7 +1528,7 @@ void remmina_main_on_action_application_dark_theme(GSimpleAction *action, GVaria
 void remmina_main_on_action_help_homepage(GSimpleAction *action, GVariant *param, gpointer data)
 {
 	TRACE_CALL(__func__);
-	g_app_info_launch_default_for_uri("https://www.remmina.org", NULL, NULL);
+	g_app_info_launch_default_for_uri("https://github.com/digitalku/remotter", NULL, NULL);
 }
 
 void remmina_main_on_action_help_wiki(GSimpleAction *action, GVariant *param, gpointer data)
@@ -1551,10 +1579,568 @@ static gboolean is_empty(const gchar *s)
 	return TRUE;
 }
 
-static gboolean remmina_main_quickconnect(void)
+/* ---- Remotter: Quick Connect, from the bar or from History ---- */
+
+static void remmina_main_history_reload(void);
+
+/* Open an unsaved connection, fill in the protocol's default user, and
+ * record it in History */
+static void remmina_main_quickconnect_open(const gchar *protocol, const gchar *server,
+					   gint res_mode, gint res_w, gint res_h)
 {
 	TRACE_CALL(__func__);
 	RemminaFile *remminafile;
+
+	if (!protocol || !server || !*server)
+		return;
+
+	remminafile = remmina_file_new();
+	remmina_file_set_string(remminafile, "sound", "off");
+	remmina_file_set_string(remminafile, "server", server);
+	remmina_file_set_string(remminafile, "name", server);
+	remmina_file_set_string(remminafile, "protocol", protocol);
+	remmina_file_set_int(remminafile, "disablepasswordstoring", TRUE);
+	if (res_mode == RES_USE_CUSTOM || res_mode == RES_USE_CLIENT || res_mode == RES_USE_INITIAL_WINDOW_SIZE) {
+		remmina_file_set_int(remminafile, "resolution_mode", res_mode);
+		if (res_mode == RES_USE_CUSTOM && res_w > 0 && res_h > 0) {
+			remmina_file_set_int(remminafile, "resolution_width", res_w);
+			remmina_file_set_int(remminafile, "resolution_height", res_h);
+		}
+	}
+	remotter_default_user_apply(remminafile, protocol);
+
+	remotter_history_add(protocol, server, res_mode, res_w, res_h);
+	remmina_main_history_reload();
+
+	rcw_open_from_file(remminafile);
+}
+
+/* ---- Remotter: the History tab ---- */
+
+enum {
+	HC_ICON,
+	HC_SERVER,
+	HC_PROTOCOL,
+	HC_RESOLUTION,
+	HC_LAST,
+	HC_COUNT,
+	HC_RES_MODE,
+	HC_RES_W,
+	HC_RES_H,
+	HC_N
+};
+
+static struct {
+	GtkWidget *		stack;          /* "history" / "saved" */
+	GtkWidget *		history_inner;  /* "list" / "empty" */
+	GtkListStore *		store;
+	GtkTreeModel *		filter;
+	GtkTreeView *		view;
+	GtkWidget *		button_connect;
+	GtkWidget *		button_save;
+	GtkWidget *		button_remove;
+	GtkWidget *		button_clear;
+} rt_history;
+
+static gchar *rt_resolution_text(gint mode, gint w, gint h)
+{
+	switch (mode) {
+	case RES_USE_CUSTOM: return g_strdup_printf("%d×%d", w, h);
+	case RES_USE_CLIENT: return g_strdup(_("Client resolution"));
+	case RES_USE_INITIAL_WINDOW_SIZE: return g_strdup(_("Window size"));
+	default: return g_strdup("");
+	}
+}
+
+static void remmina_main_history_reload(void)
+{
+	TRACE_CALL(__func__);
+	GList *entries, *l;
+	GtkTreeIter iter;
+
+	if (!rt_history.store)
+		return;
+	gtk_list_store_clear(rt_history.store);
+	entries = remotter_history_load();
+	for (l = entries; l; l = l->next) {
+		RemotterHistoryEntry *e = l->data;
+		RemminaProtocolPlugin *plugin = (RemminaProtocolPlugin *)remmina_plugin_manager_get_plugin(REMMINA_PLUGIN_TYPE_PROTOCOL, e->protocol);
+		GDateTime *dt = g_date_time_new_from_unix_local(e->last_used);
+		gchar *when = dt ? g_date_time_format(dt, "%Y-%m-%d %H:%M") : g_strdup("");
+		gchar *res = rt_resolution_text(e->resolution_mode, e->resolution_width, e->resolution_height);
+
+		gtk_list_store_append(rt_history.store, &iter);
+		gtk_list_store_set(rt_history.store, &iter,
+				   HC_ICON, plugin ? plugin->icon_name : NULL,
+				   HC_SERVER, e->server,
+				   HC_PROTOCOL, e->protocol,
+				   HC_RESOLUTION, res,
+				   HC_LAST, when,
+				   HC_COUNT, e->count,
+				   HC_RES_MODE, e->resolution_mode,
+				   HC_RES_W, e->resolution_width,
+				   HC_RES_H, e->resolution_height,
+				   -1);
+		g_free(res);
+		g_free(when);
+		if (dt)
+			g_date_time_unref(dt);
+	}
+	gtk_stack_set_visible_child_name(GTK_STACK(rt_history.history_inner), entries ? "list" : "empty");
+	gtk_widget_set_sensitive(rt_history.button_clear, entries != NULL);
+	remotter_history_free(entries);
+}
+
+/* The quick connect text filters History too */
+static gboolean rt_history_visible(GtkTreeModel *model, GtkTreeIter *iter, gpointer data)
+{
+	const gchar *text;
+	gchar *server = NULL, *needle, *hay;
+	gboolean visible;
+
+	if (!remminamain || !remminamain->entry_quick_connect_server)
+		return TRUE;
+	text = gtk_entry_get_text(remminamain->entry_quick_connect_server);
+	if (!text || !*text)
+		return TRUE;
+	gtk_tree_model_get(model, iter, HC_SERVER, &server, -1);
+	needle = g_utf8_strdown(text, -1);
+	hay = g_utf8_strdown(server ? server : "", -1);
+	visible = strstr(hay, g_strstrip(needle)) != NULL;
+	g_free(hay);
+	g_free(needle);
+	g_free(server);
+	return visible;
+}
+
+static gboolean rt_history_selected(gchar **protocol, gchar **server, gint *mode, gint *w, gint *h)
+{
+	GtkTreeModel *model;
+	GtkTreeIter iter;
+
+	if (!gtk_tree_selection_get_selected(gtk_tree_view_get_selection(rt_history.view), &model, &iter))
+		return FALSE;
+	gtk_tree_model_get(model, &iter, HC_PROTOCOL, protocol, HC_SERVER, server,
+			   HC_RES_MODE, mode, HC_RES_W, w, HC_RES_H, h, -1);
+	return TRUE;
+}
+
+static void rt_history_update_buttons(GtkTreeSelection *sel, gpointer data)
+{
+	gboolean any = gtk_tree_selection_get_selected(gtk_tree_view_get_selection(rt_history.view), NULL, NULL);
+	gboolean kiosk = (kioskmode && kioskmode == TRUE);
+
+	gtk_widget_set_sensitive(rt_history.button_connect, any && !kiosk);
+	gtk_widget_set_sensitive(rt_history.button_save, any && !kiosk);
+	gtk_widget_set_sensitive(rt_history.button_remove, any);
+}
+
+static void rt_history_connect(void)
+{
+	gchar *protocol = NULL, *server = NULL;
+	gint mode = -1, w = 0, h = 0;
+
+	if (kioskmode && kioskmode == TRUE)
+		return;
+	if (rt_history_selected(&protocol, &server, &mode, &w, &h))
+		remmina_main_quickconnect_open(protocol, server, mode, w, h);
+	g_free(protocol);
+	g_free(server);
+}
+
+static void rt_history_on_connect(GtkButton *b, gpointer d)
+{
+	rt_history_connect();
+}
+
+static void rt_history_on_row_activated(GtkTreeView *tv, GtkTreePath *path, GtkTreeViewColumn *col, gpointer d)
+{
+	rt_history_connect();
+}
+
+
+/* Open the profile editor filled in from the History entry */
+static void rt_history_on_save(GtkButton *b, gpointer d)
+{
+	gchar *protocol = NULL, *server = NULL, *user = NULL, *domain = NULL;
+	gint mode = -1, w = 0, h = 0;
+	RemminaFile *file;
+	GtkWidget *editor;
+
+	if (!rt_history_selected(&protocol, &server, &mode, &w, &h))
+		return;
+	if (remmina_pref_get_boolean("use_primary_password")
+	    && remmina_pref_get_boolean("lock_edit")
+	    && remmina_unlock_new(remminamain->window) == 0)
+		goto out;
+
+	file = remmina_file_new();
+	remmina_file_set_string(file, "name", server);
+	remmina_file_set_string(file, "server", server);
+	remmina_file_set_string(file, "protocol", protocol);
+	if (mode == RES_USE_CUSTOM || mode == RES_USE_CLIENT || mode == RES_USE_INITIAL_WINDOW_SIZE) {
+		remmina_file_set_int(file, "resolution_mode", mode);
+		if (mode == RES_USE_CUSTOM) {
+			remmina_file_set_int(file, "resolution_width", w);
+			remmina_file_set_int(file, "resolution_height", h);
+		}
+	}
+	remotter_default_user_get_names(protocol, &user, &domain);
+	if (user)
+		remmina_file_set_string(file, "username", user);
+	if (domain)
+		remmina_file_set_string(file, "domain", domain);
+
+	editor = remmina_file_editor_new_from_file(file);
+	g_signal_connect(G_OBJECT(editor), "destroy", G_CALLBACK(remmina_main_file_editor_destroy), remminamain);
+	gtk_window_set_transient_for(GTK_WINDOW(editor), remminamain->window);
+	gtk_widget_show(editor);
+out:
+	g_free(user);
+	g_free(domain);
+	g_free(protocol);
+	g_free(server);
+}
+
+static void rt_history_on_remove(GtkButton *b, gpointer d)
+{
+	gchar *protocol = NULL, *server = NULL;
+	gint mode, w, h;
+
+	if (rt_history_selected(&protocol, &server, &mode, &w, &h)) {
+		remotter_history_remove(protocol, server);
+		remmina_main_history_reload();
+	}
+	g_free(protocol);
+	g_free(server);
+}
+
+static void rt_history_on_clear(GtkButton *b, gpointer d)
+{
+	GtkWidget *dialog = gtk_message_dialog_new(remminamain->window, GTK_DIALOG_MODAL,
+						   GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+						   "%s", _("Clear the whole history?"));
+
+	gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog), "%s",
+						 _("Saved connections are not affected."));
+	gtk_dialog_add_buttons(GTK_DIALOG(dialog), _("_Cancel"), GTK_RESPONSE_CANCEL,
+			       _("C_lear"), GTK_RESPONSE_ACCEPT, NULL);
+	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+		remotter_history_clear();
+		remmina_main_history_reload();
+	}
+	gtk_widget_destroy(dialog);
+}
+
+static void rt_history_add_text_column(const gchar *title, gint col, gboolean expand)
+{
+	GtkCellRenderer *r = gtk_cell_renderer_text_new();
+	GtkTreeViewColumn *c = gtk_tree_view_column_new_with_attributes(title, r, "text", col, NULL);
+
+	gtk_tree_view_column_set_resizable(c, TRUE);
+	gtk_tree_view_column_set_expand(c, expand);
+	gtk_tree_view_append_column(rt_history.view, c);
+}
+
+static GtkWidget *rt_history_page_new(void)
+{
+	GtkWidget *page, *sw, *bar, *empty;
+	GtkTreeViewColumn *c;
+	GtkCellRenderer *r;
+
+	page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+
+	rt_history.store = gtk_list_store_new(HC_N, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
+					      G_TYPE_STRING, G_TYPE_INT, G_TYPE_INT, G_TYPE_INT, G_TYPE_INT);
+	rt_history.filter = gtk_tree_model_filter_new(GTK_TREE_MODEL(rt_history.store), NULL);
+	gtk_tree_model_filter_set_visible_func(GTK_TREE_MODEL_FILTER(rt_history.filter), rt_history_visible, NULL, NULL);
+	rt_history.view = GTK_TREE_VIEW(gtk_tree_view_new_with_model(rt_history.filter));
+
+	/* Server, with the protocol's icon */
+	c = gtk_tree_view_column_new();
+	gtk_tree_view_column_set_title(c, _("Server"));
+	gtk_tree_view_column_set_expand(c, TRUE);
+	gtk_tree_view_column_set_resizable(c, TRUE);
+	r = gtk_cell_renderer_pixbuf_new();
+	gtk_tree_view_column_pack_start(c, r, FALSE);
+	gtk_tree_view_column_add_attribute(c, r, "icon-name", HC_ICON);
+	r = gtk_cell_renderer_text_new();
+	gtk_tree_view_column_pack_start(c, r, TRUE);
+	gtk_tree_view_column_add_attribute(c, r, "text", HC_SERVER);
+	gtk_tree_view_append_column(rt_history.view, c);
+	rt_history_add_text_column(_("Protocol"), HC_PROTOCOL, FALSE);
+	rt_history_add_text_column(_("Resolution"), HC_RESOLUTION, FALSE);
+	rt_history_add_text_column(_("Last connected"), HC_LAST, FALSE);
+	g_signal_connect(rt_history.view, "row-activated", G_CALLBACK(rt_history_on_row_activated), NULL);
+	g_signal_connect(gtk_tree_view_get_selection(rt_history.view), "changed", G_CALLBACK(rt_history_update_buttons), NULL);
+
+	sw = gtk_scrolled_window_new(NULL, NULL);
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_AUTOMATIC, GTK_POLICY_AUTOMATIC);
+	gtk_container_add(GTK_CONTAINER(sw), GTK_WIDGET(rt_history.view));
+
+	empty = gtk_label_new(_("No connections yet.\nType an address above and press Connect: it will be listed here."));
+	gtk_label_set_justify(GTK_LABEL(empty), GTK_JUSTIFY_CENTER);
+	gtk_style_context_add_class(gtk_widget_get_style_context(empty), "dim-label");
+
+	rt_history.history_inner = gtk_stack_new();
+	gtk_stack_add_named(GTK_STACK(rt_history.history_inner), sw, "list");
+	gtk_stack_add_named(GTK_STACK(rt_history.history_inner), empty, "empty");
+	gtk_box_pack_start(GTK_BOX(page), rt_history.history_inner, TRUE, TRUE, 0);
+
+	bar = gtk_action_bar_new();
+	rt_history.button_connect = gtk_button_new_with_label(_("Connect"));
+	g_signal_connect(rt_history.button_connect, "clicked", G_CALLBACK(rt_history_on_connect), NULL);
+	gtk_action_bar_pack_start(GTK_ACTION_BAR(bar), rt_history.button_connect);
+	rt_history.button_save = gtk_button_new_with_label(_("Save to Saved…"));
+	gtk_widget_set_tooltip_text(rt_history.button_save, _("Make a saved connection from this entry"));
+	g_signal_connect(rt_history.button_save, "clicked", G_CALLBACK(rt_history_on_save), NULL);
+	gtk_action_bar_pack_start(GTK_ACTION_BAR(bar), rt_history.button_save);
+	rt_history.button_remove = gtk_button_new_with_label(_("Remove"));
+	g_signal_connect(rt_history.button_remove, "clicked", G_CALLBACK(rt_history_on_remove), NULL);
+	gtk_action_bar_pack_start(GTK_ACTION_BAR(bar), rt_history.button_remove);
+	rt_history.button_clear = gtk_button_new_with_label(_("Clear history"));
+	g_signal_connect(rt_history.button_clear, "clicked", G_CALLBACK(rt_history_on_clear), NULL);
+	gtk_action_bar_pack_end(GTK_ACTION_BAR(bar), rt_history.button_clear);
+	gtk_box_pack_end(GTK_BOX(page), bar, FALSE, FALSE, 0);
+
+	gtk_widget_show_all(page);
+	rt_history_update_buttons(NULL, NULL);
+	return page;
+}
+
+/* Remotter: the resolution under the quick connect bar.
+ * The combo holds "window", "client", one "WxH" id per preset of
+ * remmina_pref.resolutions, and "custom", which shows two spin buttons.
+ * Every change is written to remmina.pref at once, so the next start
+ * shows the same choice. */
+static gboolean qc_resolution_loading = FALSE;
+
+static void remmina_main_qc_resolution_save(void)
+{
+	TRACE_CALL(__func__);
+	const gchar *id;
+	gint w, h;
+
+	if (qc_resolution_loading || !remminamain || !remminamain->combo_quick_connect_resolution)
+		return;
+
+	id = gtk_combo_box_get_active_id(GTK_COMBO_BOX(remminamain->combo_quick_connect_resolution));
+	if (id == NULL)
+		return;
+
+	gtk_widget_set_visible(remminamain->box_quick_connect_custom_res, g_strcmp0(id, "custom") == 0);
+
+	if (g_strcmp0(id, "window") == 0) {
+		remmina_pref.quickconnect_resolution_mode = RES_USE_INITIAL_WINDOW_SIZE;
+	} else if (g_strcmp0(id, "client") == 0) {
+		remmina_pref.quickconnect_resolution_mode = RES_USE_CLIENT;
+	} else if (g_strcmp0(id, "custom") == 0) {
+		remmina_pref.quickconnect_resolution_mode = RES_USE_CUSTOM;
+		remmina_pref.quickconnect_resolution_width = gtk_spin_button_get_value_as_int(remminamain->spin_quick_connect_res_width);
+		remmina_pref.quickconnect_resolution_height = gtk_spin_button_get_value_as_int(remminamain->spin_quick_connect_res_height);
+	} else if (sscanf(id, "%dx%d", &w, &h) == 2 && w > 0 && h > 0) {
+		remmina_pref.quickconnect_resolution_mode = RES_USE_CUSTOM;
+		remmina_pref.quickconnect_resolution_width = w;
+		remmina_pref.quickconnect_resolution_height = h;
+		/* Keep the spin buttons in step, for a later switch to Custom */
+		qc_resolution_loading = TRUE;
+		gtk_spin_button_set_value(remminamain->spin_quick_connect_res_width, w);
+		gtk_spin_button_set_value(remminamain->spin_quick_connect_res_height, h);
+		qc_resolution_loading = FALSE;
+	}
+	remmina_pref_save();
+}
+
+static void remmina_main_qc_resolution_changed(GtkWidget *widget, gpointer user_data)
+{
+	TRACE_CALL(__func__);
+	remmina_main_qc_resolution_save();
+}
+
+/* Remotter: Connect is only clickable when there is an address */
+static void remmina_main_qc_update_connect_button(GtkEditable *editable, gpointer user_data)
+{
+	TRACE_CALL(__func__);
+	gchar *text;
+
+	if (!remminamain || !remminamain->button_quick_connect)
+		return;
+	if (kioskmode && kioskmode == TRUE) {
+		if (rt_history.filter)
+			gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(rt_history.filter));
+		return;
+	}
+	text = g_strstrip(g_strdup(gtk_entry_get_text(remminamain->entry_quick_connect_server)));
+	gtk_widget_set_sensitive(GTK_WIDGET(remminamain->button_quick_connect), text[0] != '\0');
+	g_free(text);
+	/* The same text filters the History tab */
+	if (rt_history.filter)
+		gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(rt_history.filter));
+}
+
+/* Remotter: the main window's own look. The quick connect bar reads as a
+ * form (heading, address with Connect, resolution) instead of Remmina's
+ * search bar, and the profile list gets a heading. */
+static void remmina_main_remotter_layout_init(void)
+{
+	TRACE_CALL(__func__);
+	GtkCssProvider *css;
+	GtkWidget *box_main, *scrolled;
+	gint pos = 0;
+
+	css = gtk_css_provider_new();
+	gtk_css_provider_load_from_data(css,
+		"#remotter-quick-connect > revealer > box {"
+		"  padding: 14px 18px 12px 18px;"
+		"  border-bottom: 1px solid alpha(currentColor, 0.15);"
+		"  background-image: none;"
+		"}"
+		".remotter-heading { font-weight: bold; font-size: 1.1em; }"
+		".remotter-subheading { font-weight: bold; opacity: 0.7; }",
+		-1, NULL);
+	gtk_style_context_add_provider_for_screen(gdk_screen_get_default(), GTK_STYLE_PROVIDER(css),
+						  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(css);
+
+	/* Two tabs under the quick connect form: History (first, and shown at
+	 * every start) and Saved, which is upstream's profile list */
+	box_main = GTK_WIDGET(RM_GET_OBJECT("box_main"));
+	scrolled = GTK_WIDGET(RM_GET_OBJECT("scrolled_files_list"));
+	if (box_main && scrolled) {
+		GtkWidget *switcher;
+
+		gtk_container_child_get(GTK_CONTAINER(box_main), scrolled, "position", &pos, NULL);
+		g_object_ref(scrolled);
+		gtk_container_remove(GTK_CONTAINER(box_main), scrolled);
+
+		rt_history.stack = gtk_stack_new();
+		gtk_stack_set_transition_type(GTK_STACK(rt_history.stack), GTK_STACK_TRANSITION_TYPE_CROSSFADE);
+		gtk_stack_add_titled(GTK_STACK(rt_history.stack), rt_history_page_new(), "history", _("History"));
+		gtk_stack_add_titled(GTK_STACK(rt_history.stack), scrolled, "saved", _("Saved"));
+		g_object_unref(scrolled);
+		gtk_widget_show(rt_history.stack);
+
+		switcher = gtk_stack_switcher_new();
+		gtk_stack_switcher_set_stack(GTK_STACK_SWITCHER(switcher), GTK_STACK(rt_history.stack));
+		gtk_widget_set_halign(switcher, GTK_ALIGN_START);
+		gtk_widget_set_margin_start(switcher, 18);
+		gtk_widget_set_margin_top(switcher, 10);
+		gtk_widget_set_margin_bottom(switcher, 6);
+		gtk_widget_show_all(switcher);
+
+		gtk_box_pack_start(GTK_BOX(box_main), switcher, FALSE, FALSE, 0);
+		gtk_box_reorder_child(GTK_BOX(box_main), switcher, pos);
+		gtk_box_pack_start(GTK_BOX(box_main), rt_history.stack, TRUE, TRUE, 0);
+		gtk_box_reorder_child(GTK_BOX(box_main), rt_history.stack, pos + 1);
+
+		remmina_main_history_reload();
+		gtk_stack_set_visible_child_name(GTK_STACK(rt_history.stack), "history");
+	}
+
+	/* The header shows the logo beside the name */
+	{
+		GtkHeaderBar *hb = GTK_HEADER_BAR(RM_GET_OBJECT("main_headerbar"));
+		GtkWidget *title = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+		GtkWidget *logo = gtk_image_new_from_icon_name(REMMINA_APP_ID, GTK_ICON_SIZE_LARGE_TOOLBAR);
+		GtkWidget *name = gtk_label_new("Remotter");
+
+		gtk_image_set_pixel_size(GTK_IMAGE(logo), 24);
+		gtk_style_context_add_class(gtk_widget_get_style_context(name), "title");
+		gtk_box_pack_start(GTK_BOX(title), logo, FALSE, FALSE, 0);
+		gtk_box_pack_start(GTK_BOX(title), name, FALSE, FALSE, 0);
+		gtk_widget_show_all(title);
+		if (hb)
+			gtk_header_bar_set_custom_title(hb, title);
+	}
+
+	g_signal_connect(remminamain->entry_quick_connect_server, "changed",
+			 G_CALLBACK(remmina_main_qc_update_connect_button), NULL);
+	remmina_main_qc_update_connect_button(NULL, NULL);
+}
+
+static void remmina_main_qc_resolution_init(void)
+{
+	TRACE_CALL(__func__);
+	GtkBox *box;
+	GtkWidget *label, *combo, *w;
+	gchar **presets, **p;
+	gchar *saved_id = NULL, *id;
+	gboolean found = FALSE;
+	gint pw, ph;
+
+	box = GTK_BOX(RM_GET_OBJECT("box_quick_connect_resolution"));
+	if (!box)
+		return;
+
+	label = gtk_label_new(_("Resolution"));
+	gtk_widget_set_tooltip_text(label, _("Remote desktop size used by Quick Connect. Remembered for the next start."));
+	gtk_box_pack_start(box, label, FALSE, FALSE, 0);
+
+	combo = gtk_combo_box_text_new();
+	gtk_widget_set_tooltip_text(combo, _("Remote desktop size used by Quick Connect. Remembered for the next start."));
+	remminamain->combo_quick_connect_resolution = GTK_COMBO_BOX_TEXT(combo);
+	gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(combo), "window", _("Use initial window size"));
+	gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(combo), "client", _("Use client resolution"));
+
+	if (remmina_pref.quickconnect_resolution_mode == RES_USE_CUSTOM)
+		saved_id = g_strdup_printf("%dx%d", remmina_pref.quickconnect_resolution_width,
+					   remmina_pref.quickconnect_resolution_height);
+
+	presets = g_strsplit(remmina_pref.resolutions ? remmina_pref.resolutions : default_resolutions, ",", -1);
+	for (p = presets; *p; p++) {
+		id = g_strstrip(g_strdup(*p));
+		if (sscanf(id, "%dx%d", &pw, &ph) == 2 && pw > 0 && ph > 0) {
+			gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(combo), id, id);
+			if (saved_id && g_strcmp0(saved_id, id) == 0)
+				found = TRUE;
+		}
+		g_free(id);
+	}
+	g_strfreev(presets);
+	gtk_combo_box_text_append(GTK_COMBO_BOX_TEXT(combo), "custom", _("Custom"));
+	gtk_box_pack_start(box, combo, FALSE, FALSE, 0);
+
+	/* Width × height, shown for Custom only */
+	remminamain->box_quick_connect_custom_res = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+	w = gtk_spin_button_new_with_range(100, 16384, 1);
+	remminamain->spin_quick_connect_res_width = GTK_SPIN_BUTTON(w);
+	gtk_spin_button_set_value(GTK_SPIN_BUTTON(w), remmina_pref.quickconnect_resolution_width);
+	gtk_widget_set_tooltip_text(w, _("Width"));
+	gtk_box_pack_start(GTK_BOX(remminamain->box_quick_connect_custom_res), w, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(remminamain->box_quick_connect_custom_res), gtk_label_new("×"), FALSE, FALSE, 0);
+	w = gtk_spin_button_new_with_range(100, 16384, 1);
+	remminamain->spin_quick_connect_res_height = GTK_SPIN_BUTTON(w);
+	gtk_spin_button_set_value(GTK_SPIN_BUTTON(w), remmina_pref.quickconnect_resolution_height);
+	gtk_widget_set_tooltip_text(w, _("Height"));
+	gtk_box_pack_start(GTK_BOX(remminamain->box_quick_connect_custom_res), w, FALSE, FALSE, 0);
+	gtk_box_pack_start(box, remminamain->box_quick_connect_custom_res, FALSE, FALSE, 0);
+	/* Its children are shown now; the box itself is shown and hidden by
+	 * the combo only, and a show_all on the window leaves it alone */
+	gtk_widget_show_all(remminamain->box_quick_connect_custom_res);
+	gtk_widget_set_no_show_all(remminamain->box_quick_connect_custom_res, TRUE);
+
+	gtk_widget_show_all(GTK_WIDGET(box));
+
+	qc_resolution_loading = TRUE;
+	if (remmina_pref.quickconnect_resolution_mode == RES_USE_CLIENT)
+		gtk_combo_box_set_active_id(GTK_COMBO_BOX(combo), "client");
+	else if (remmina_pref.quickconnect_resolution_mode == RES_USE_CUSTOM)
+		gtk_combo_box_set_active_id(GTK_COMBO_BOX(combo), found ? saved_id : "custom");
+	else
+		gtk_combo_box_set_active_id(GTK_COMBO_BOX(combo), "window");
+	gtk_widget_set_visible(remminamain->box_quick_connect_custom_res,
+			       g_strcmp0(gtk_combo_box_get_active_id(GTK_COMBO_BOX(combo)), "custom") == 0);
+	qc_resolution_loading = FALSE;
+	g_free(saved_id);
+
+	g_signal_connect(combo, "changed", G_CALLBACK(remmina_main_qc_resolution_changed), NULL);
+	g_signal_connect(remminamain->spin_quick_connect_res_width, "value-changed", G_CALLBACK(remmina_main_qc_resolution_changed), NULL);
+	g_signal_connect(remminamain->spin_quick_connect_res_height, "value-changed", G_CALLBACK(remmina_main_qc_resolution_changed), NULL);
+}
+
+static gboolean remmina_main_quickconnect(void)
+{
+	TRACE_CALL(__func__);
 	gchar *server;
 	gchar *server_trimmed;
 	gchar *qcp;
@@ -1568,11 +2154,11 @@ static gboolean remmina_main_quickconnect(void)
 		remmina_pref_save();
 	}
 
-	remminafile = remmina_file_new();
 	server = g_strdup(gtk_entry_get_text(remminamain->entry_quick_connect_server));
 	server = g_strstrip(server);
 	if (g_hostname_to_ascii(server) == NULL) {
 		g_free(server), server = NULL;
+		g_free(qcp);
 		return FALSE;
 	}
 	/* If server contain /, e.g. vnc://, it won't connect
@@ -1581,10 +2167,12 @@ static gboolean remmina_main_quickconnect(void)
 	 */
 	if (g_strrstr(server, "/") != NULL) {
 		g_free(server), server = NULL;
+		g_free(qcp);
 		return FALSE;
 	}
 	if (is_empty(server)){
 		g_free(server), server = NULL;
+		g_free(qcp);
 		return FALSE;
 	}
 
@@ -1596,17 +2184,15 @@ static gboolean remmina_main_quickconnect(void)
 	if (strings[0] != NULL)
 		if (g_hostname_is_ip_address(strings[0]))
 			g_stpcpy(server, server_trimmed);
+	g_strfreev(strings);
 
-	remmina_file_set_string(remminafile, "sound", "off");
-	remmina_file_set_string(remminafile, "server", server);
-	remmina_file_set_string(remminafile, "name", server);
-	remmina_file_set_string(remminafile, "protocol", qcp);
-	remmina_file_set_int(remminafile, "disablepasswordstoring", TRUE);
+	/* Remotter: the resolution chosen under the quick connect bar */
+	remmina_main_quickconnect_open(qcp, server, remmina_pref.quickconnect_resolution_mode,
+				       remmina_pref.quickconnect_resolution_width,
+				       remmina_pref.quickconnect_resolution_height);
 	g_free(server);
 	g_free(server_trimmed);
 	g_free(qcp);
-
-	rcw_open_from_file(remminafile);
 
 	return FALSE;
 }
@@ -1639,7 +2225,9 @@ void remmina_main_on_action_search_toggle(GSimpleAction *action, GVariant *param
 
 	gboolean toggle_status = gtk_toggle_button_get_active(remminamain->search_toggle);
 
-	gtk_search_bar_set_search_mode(remminamain->search_bar, toggle_status);
+	/* Remotter: the quick connect bar is always shown; the toggle (hidden)
+	 * only moves the focus */
+	gtk_search_bar_set_search_mode(remminamain->search_bar, TRUE);
 	if (toggle_status) {
 		REMMINA_DEBUG("Search toggle is active");
 		gtk_widget_grab_focus(GTK_WIDGET(remminamain->entry_quick_connect_server));
@@ -1790,7 +2378,7 @@ static void remmina_main_init(void)
 	char *name;
 	GtkSettings *settings;
 
-	REMMINA_DEBUG("Initializing the Remmina main window");
+	REMMINA_DEBUG("Initializing the Remotter main window");
 	/* Switch to a dark theme if the user enabled it */
 	settings = gtk_settings_get_default();
 	g_object_set(settings, "gtk-application-prefer-dark-theme", remmina_pref.dark_theme, NULL);
@@ -1800,9 +2388,9 @@ static void remmina_main_init(void)
 
 	remminamain->priv->expanded_group = remmina_string_array_new_from_string(remmina_pref.expanded_group);
 	if (!kioskmode && kioskmode == FALSE)
-		gtk_window_set_title(remminamain->window, _("Remmina Remote Desktop Client"));
+		gtk_window_set_title(remminamain->window, "Remotter");
 	else
-		gtk_window_set_title(remminamain->window, _("Remmina Kiosk"));
+		gtk_window_set_title(remminamain->window, _("Remotter Kiosk"));
 	if (!kioskmode && kioskmode == FALSE) {
 		gtk_window_set_default_size(remminamain->window, remmina_pref.main_width, remmina_pref.main_height);
 		if (remmina_pref.main_maximize)
@@ -1827,6 +2415,10 @@ static void remmina_main_init(void)
 		}
 	}
 	gtk_combo_box_set_active(GTK_COMBO_BOX(remminamain->combo_quick_connect_protocol), qcp_actidx);
+
+	/* Remotter: resolution row under the quick connect bar, and the layout */
+	remmina_main_qc_resolution_init();
+	remmina_main_remotter_layout_init();
 
 	/* Set the Quick Connection */
 	gtk_entry_set_activates_default(remminamain->entry_quick_connect_server, TRUE);
@@ -1881,7 +2473,7 @@ GtkWidget *remmina_main_new(void)
 	remminamain->priv = g_new0(RemminaMainPriv, 1);
 	remminamain->network_states = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 	/* Assign UI widgets to the private members */
-	remminamain->builder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_main.glade");
+	remminamain->builder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_main.glade");
 	remminamain->window = GTK_WINDOW(RM_GET_OBJECT("RemminaMain"));
 	if (kioskmode && kioskmode == TRUE) {
 		gtk_window_set_position(remminamain->window, GTK_WIN_POS_CENTER_ALWAYS);
@@ -1918,6 +2510,10 @@ GtkWidget *remmina_main_new(void)
 	if (kioskmode && kioskmode == TRUE)
 		gtk_widget_set_sensitive(GTK_WIDGET(remminamain->combo_quick_connect_protocol), FALSE);
 	remminamain->entry_quick_connect_server = GTK_ENTRY(RM_GET_OBJECT("entry_quick_connect_server"));
+	/* Remotter: the Connect button beside the address */
+	remminamain->button_quick_connect = GTK_BUTTON(RM_GET_OBJECT("button_quick_connect"));
+	if (kioskmode && kioskmode == TRUE)
+		gtk_widget_set_sensitive(GTK_WIDGET(remminamain->button_quick_connect), FALSE);
 	/* Other widgets */
 	remminamain->tree_files_list = GTK_TREE_VIEW(RM_GET_OBJECT("tree_files_list"));
 	remminamain->column_files_list_name = GTK_TREE_VIEW_COLUMN(RM_GET_OBJECT("column_files_list_name"));

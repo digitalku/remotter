@@ -209,6 +209,92 @@ void remmina_message_panel_setup_message(RemminaMessagePanel *mp, const gchar *m
 
 }
 
+/* Remotter: the Copy button of an error panel */
+static void remmina_message_panel_copy_report_clicked(GtkButton *button, gpointer user_data)
+{
+	TRACE_CALL(__func__);
+	const gchar *report = g_object_get_data(G_OBJECT(button), "remotter-report");
+
+	if (report) {
+		gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), report, -1);
+		gtk_button_set_label(button, _("Copied"));
+	}
+}
+
+void remmina_message_panel_setup_error(RemminaMessagePanel *mp, const gchar *headline, const gchar *report, RemminaMessagePanelCallback response_callback, gpointer response_callback_data)
+{
+	/*
+	 * Remotter: a connection error, shown in full for customer service.
+	 * The headline in bold, the whole report (remotter_error_report.c)
+	 * selectable in a scrolled monospace view under a closed "Technical
+	 * details" expander, and Copy report / Close.
+	 */
+
+	TRACE_CALL(__func__);
+	GtkWidget *vbox, *hbox, *w, *sw, *tv, *expander, *bbox;
+	gchar *markup;
+	RemminaMessagePanelPrivate *priv = remmina_message_panel_get_instance_private(mp);
+
+	if ( !remmina_masterthread_exec_is_main_thread() ) {
+		printf("WARNING: %s called in a subthread. This should not happen.\n", __func__);
+	}
+
+	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+	gtk_container_set_border_width(GTK_CONTAINER(vbox), 6);
+
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+	w = gtk_image_new_from_icon_name("dialog-error", GTK_ICON_SIZE_DIALOG);
+	gtk_widget_set_valign(w, GTK_ALIGN_START);
+	gtk_box_pack_start(GTK_BOX(hbox), w, FALSE, FALSE, 0);
+	w = gtk_label_new(NULL);
+	markup = g_markup_printf_escaped("<b>%s</b>", headline ? headline : "");
+	gtk_label_set_markup(GTK_LABEL(w), markup);
+	g_free(markup);
+	gtk_label_set_line_wrap(GTK_LABEL(w), TRUE);
+	gtk_label_set_selectable(GTK_LABEL(w), TRUE);
+	gtk_label_set_xalign(GTK_LABEL(w), 0.0);
+	gtk_box_pack_start(GTK_BOX(hbox), w, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 0);
+
+	expander = gtk_expander_new_with_mnemonic(_("_Technical details"));
+	/* Closed at first, at the owner's request; Copy report copies it all anyway */
+	gtk_expander_set_expanded(GTK_EXPANDER(expander), FALSE);
+	sw = gtk_scrolled_window_new(NULL, NULL);
+	gtk_scrolled_window_set_min_content_height(GTK_SCROLLED_WINDOW(sw), 320);
+	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+	tv = gtk_text_view_new();
+	gtk_text_view_set_editable(GTK_TEXT_VIEW(tv), FALSE);
+	gtk_text_view_set_monospace(GTK_TEXT_VIEW(tv), TRUE);
+	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_WORD_CHAR);
+	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(tv), 6);
+	gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv)), report ? report : "", -1);
+	gtk_container_add(GTK_CONTAINER(sw), tv);
+	gtk_container_add(GTK_CONTAINER(expander), sw);
+	gtk_box_pack_start(GTK_BOX(vbox), expander, TRUE, TRUE, 0);
+
+	bbox = gtk_button_box_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_button_box_set_layout(GTK_BUTTON_BOX(bbox), GTK_BUTTONBOX_END);
+	gtk_box_set_spacing(GTK_BOX(bbox), 6);
+
+	w = gtk_button_new_with_label(_("Copy report"));
+	g_object_set_data_full(G_OBJECT(w), "remotter-report", g_strdup(report ? report : ""), g_free);
+	g_signal_connect(G_OBJECT(w), "clicked", G_CALLBACK(remmina_message_panel_copy_report_clicked), NULL);
+	gtk_container_add(GTK_CONTAINER(bbox), w);
+
+	w = gtk_button_new_with_label(_("Close"));
+	g_object_set_data(G_OBJECT(w), btn_response_key, (void *)GTK_RESPONSE_OK);
+	g_signal_connect(G_OBJECT(w), "clicked", G_CALLBACK(remmina_message_panel_button_clicked_callback), mp);
+	gtk_container_add(GTK_CONTAINER(bbox), w);
+	gtk_box_pack_start(GTK_BOX(vbox), bbox, FALSE, FALSE, 0);
+
+	priv->response_callback = response_callback;
+	priv->response_callback_data = response_callback_data;
+
+	gtk_box_pack_start(GTK_BOX(mp), vbox, TRUE, TRUE, 0);
+
+	gtk_widget_show_all(GTK_WIDGET(mp));
+}
+
 void remmina_message_panel_setup_question(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data, gboolean accept)
 {
 	/*
@@ -345,7 +431,7 @@ void remmina_message_panel_setup_prompt(RemminaMessagePanel *mp, const gchar *me
 	gtk_grid_attach(GTK_GRID(grid), password_entry, 1, 1, 2, 1);
 	gtk_entry_set_max_length(GTK_ENTRY(password_entry), 0);
 	gtk_entry_set_visibility(GTK_ENTRY(password_entry), FALSE);
-	gtk_entry_set_icon_from_icon_name(GTK_ENTRY(password_entry), GTK_ENTRY_ICON_SECONDARY, "org.remmina.Remmina-password-reveal-symbolic");
+	gtk_entry_set_icon_from_icon_name(GTK_ENTRY(password_entry), GTK_ENTRY_ICON_SECONDARY, "com.digitalku.remotter-password-reveal-symbolic");
 	gtk_entry_set_icon_activatable(GTK_ENTRY(password_entry), GTK_ENTRY_ICON_SECONDARY, TRUE);
 	g_signal_connect(password_entry, "icon-press", G_CALLBACK(remmina_main_toggle_password_view), NULL);
 	
@@ -481,7 +567,7 @@ void remmina_message_panel_setup_auth(RemminaMessagePanel *mp, RemminaMessagePan
 	gtk_grid_attach(GTK_GRID(grid), password_entry, 1, grid_row, 2, 1);
 	gtk_entry_set_max_length(GTK_ENTRY(password_entry), 0);
 	gtk_entry_set_visibility(GTK_ENTRY(password_entry), FALSE);
-	gtk_entry_set_icon_from_icon_name(GTK_ENTRY(password_entry), GTK_ENTRY_ICON_SECONDARY, "org.remmina.Remmina-password-reveal-symbolic");
+	gtk_entry_set_icon_from_icon_name(GTK_ENTRY(password_entry), GTK_ENTRY_ICON_SECONDARY, "com.digitalku.remotter-password-reveal-symbolic");
 	gtk_entry_set_icon_activatable(GTK_ENTRY(password_entry), GTK_ENTRY_ICON_SECONDARY, TRUE);
 	g_signal_connect(password_entry, "icon-press", G_CALLBACK(remmina_main_toggle_password_view), NULL);
 

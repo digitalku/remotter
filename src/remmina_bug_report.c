@@ -79,7 +79,7 @@ const char *bug_report_preview_text_md = \
 "## Local System Description\n"
 "\n"
 "* Client (OS name and version):\n"
-"* Remmina version ( ```remmina --version``` ):\n"
+"* Remotter version ( ```remmina --version``` ):\n"
 "* Installation(s):\n"
 "  - [ ] Distribution package.\n"
 "  - [ ] PPA.\n"
@@ -108,7 +108,7 @@ void remmina_bug_report_open(GtkWindow *parent)
 	GtkTextBuffer* bug_report_preview_text_buffer;
 	remmina_bug_report_dialog = g_new0(RemminaBugReportDialog, 1);
 
-	remmina_bug_report_dialog->builder = remmina_public_gtk_builder_new_from_resource ("/org/remmina/Remmina/src/../data/ui/remmina_bug_report.glade");
+	remmina_bug_report_dialog->builder = remmina_public_gtk_builder_new_from_resource ("/com/digitalku/remotter/src/../data/ui/remmina_bug_report.glade");
 	remmina_bug_report_dialog->dialog = GTK_WIDGET(gtk_builder_get_object(remmina_bug_report_dialog->builder, "RemminaBugReportDialog"));
 	remmina_bug_report_dialog->bug_report_submit_button = GTK_BUTTON(GET_OBJECT("bug_report_submit_button"));
 	remmina_bug_report_dialog->bug_report_name_entry = GTK_ENTRY(GET_OBJECT("bug_report_name_entry"));

@@ -56,6 +56,7 @@
 #include "remmina_file_manager.h"
 #include "remmina_log.h"
 #include "remmina_message_panel.h"
+#include "remotter_error_report.h"
 #include "remmina_ext_exec.h"
 #include "remmina_plugin_manager.h"
 #include "remmina_pref.h"
@@ -128,6 +129,10 @@ struct _RemminaConnectionWindowPriv {
 	GtkToolItem *					toolitem_new;
 	GtkToolItem *					toolitem_duplicate;
 	GtkToolItem *					toolitem_screenshot;
+	/* Remotter: reached from the menu, which replaces the icon toolbar */
+	GtkToolItem *					toolitem_minimize;
+	GtkToolItem *					toolitem_reconnect;
+	GtkToolItem *					toolitem_disconnect;
 	GtkWidget *					fullscreen_option_button;
 	GtkWidget *					fullscreen_scaler_button;
 	GtkWidget *					scaler_option_button;
@@ -975,7 +980,7 @@ static gboolean rcw_toolbar_autofit_restore(RemminaConnectionWindow *cnnwin)
 	RemminaConnectionWindowPriv *priv = cnnwin->priv;
 	RemminaConnectionObject *cnnobj;
 	gint dwidth, dheight;
-	GtkAllocation nba, ca, ta;
+	GtkAllocation ca;
 
 	cnnwin->priv->tar_eventsource = 0;
 
@@ -985,17 +990,15 @@ static gboolean rcw_toolbar_autofit_restore(RemminaConnectionWindow *cnnwin)
 	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return FALSE;
 
 	if (cnnobj->connected && GTK_IS_SCROLLED_WINDOW(cnnobj->scrolled_container)) {
+		/* Remotter: the window minus the scrolled area is everything around
+		 * the remote screen (header bar, tabs), whatever it is made of */
+		gint ww, wh;
+
 		rco_get_desktop_size(cnnobj, &dwidth, &dheight);
-		gtk_widget_get_allocation(GTK_WIDGET(priv->notebook), &nba);
+		gtk_window_get_size(GTK_WINDOW(cnnobj->cnnwin), &ww, &wh);
 		gtk_widget_get_allocation(cnnobj->scrolled_container, &ca);
-		gtk_widget_get_allocation(priv->toolbar, &ta);
-		if (remmina_pref.toolbar_placement == TOOLBAR_PLACEMENT_LEFT ||
-		    remmina_pref.toolbar_placement == TOOLBAR_PLACEMENT_RIGHT)
-			gtk_window_resize(GTK_WINDOW(cnnobj->cnnwin), MAX(1, dwidth + ta.width + nba.width - ca.width),
-					  MAX(1, dheight + nba.height - ca.height));
-		else
-			gtk_window_resize(GTK_WINDOW(cnnobj->cnnwin), MAX(1, dwidth + nba.width - ca.width),
-					  MAX(1, dheight + ta.height + nba.height - ca.height));
+		gtk_window_resize(GTK_WINDOW(cnnobj->cnnwin), MAX(1, dwidth + ww - ca.width),
+				  MAX(1, dheight + wh - ca.height));
 		gtk_container_check_resize(GTK_CONTAINER(cnnobj->cnnwin));
 	}
 	if (GTK_IS_SCROLLED_WINDOW(cnnobj->scrolled_container)) {
@@ -1384,7 +1387,8 @@ static void rcw_toolbar_fullscreen(GtkToolItem *toggle, RemminaConnectionWindow 
 
 	if (remmina_protocol_widget_get_multimon(gp) >= 1) {
 		REMMINA_DEBUG("Fullscreen on all monitor");
-		gdk_window_set_fullscreen_mode(gtk_widget_get_window(GTK_WIDGET(toggle)), GDK_FULLSCREEN_ON_ALL_MONITORS);
+		/* Remotter: the tool item is hidden, so ask the window for its GdkWindow */
+		gdk_window_set_fullscreen_mode(gtk_widget_get_window(GTK_WIDGET(cnnwin)), GDK_FULLSCREEN_ON_ALL_MONITORS);
 	} else {
 		REMMINA_DEBUG("Fullscreen on one monitor");
 	}
@@ -1441,23 +1445,12 @@ static void rcw_fullscreen_option_popdown(GtkWidget *widget, RemminaConnectionWi
 	rcw_floating_toolbar_show(cnnwin, FALSE);
 }
 
-static void rcw_toolbar_fullscreen_option(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+/* Remotter: the fullscreen mode menu, for the drop-down and for the menu */
+static GtkWidget *rcw_fullscreen_option_menu_new(RemminaConnectionWindow *cnnwin, RemminaConnectionObject *cnnobj)
 {
-	TRACE_CALL(__func__);
-	RemminaConnectionObject *cnnobj;
 	GtkWidget *menu;
 	GtkWidget *menuitem;
 	GSList *group;
-
-	if (cnnwin->priv->toolbar_is_reconfiguring)
-		return;
-
-	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
-
-	if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(toggle)))
-		return;
-
-	cnnwin->priv->sticky = TRUE;
 
 	menu = gtk_menu_new();
 
@@ -1475,6 +1468,27 @@ static void rcw_toolbar_fullscreen_option(GtkToolItem *toggle, RemminaConnection
 	if (cnnwin->priv->view_mode == SCROLLED_FULLSCREEN_MODE)
 		gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(menuitem), TRUE);
 	g_signal_connect(G_OBJECT(menuitem), "toggled", G_CALLBACK(rco_scrolled_fullscreen_mode), cnnobj);
+
+	return menu;
+}
+
+static void rcw_toolbar_fullscreen_option(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+	RemminaConnectionObject *cnnobj;
+	GtkWidget *menu;
+
+	if (cnnwin->priv->toolbar_is_reconfiguring)
+		return;
+
+	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
+
+	if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(toggle)))
+		return;
+
+	cnnwin->priv->sticky = TRUE;
+
+	menu = rcw_fullscreen_option_menu_new(cnnwin, cnnobj);
 
 	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_fullscreen_option_popdown), cnnwin);
 
@@ -1530,28 +1544,15 @@ static void rcw_scaler_keep_aspect(GtkWidget *widget, RemminaConnectionWindow *c
 	remmina_protocol_widget_update_alignment(cnnobj);
 }
 
-static void rcw_toolbar_scaler_option(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+/* Remotter: the scaling menu, for the drop-down and for the menu */
+static GtkWidget *rcw_scaler_option_menu_new(RemminaConnectionWindow *cnnwin, RemminaConnectionObject *cnnobj)
 {
-	TRACE_CALL(__func__);
-	RemminaConnectionWindowPriv *priv;
-	RemminaConnectionObject *cnnobj;
 	GtkWidget *menu;
 	GtkWidget *menuitem;
 	GSList *group;
 	gboolean scaler_expand;
 
-	if (cnnwin->priv->toolbar_is_reconfiguring)
-		return;
-
-	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
-	priv = cnnwin->priv;
-
-	if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(toggle)))
-		return;
-
 	scaler_expand = remmina_protocol_widget_get_expand(REMMINA_PROTOCOL_WIDGET(cnnobj->proto));
-
-	priv->sticky = TRUE;
 
 	menu = gtk_menu_new();
 
@@ -1569,6 +1570,29 @@ static void rcw_toolbar_scaler_option(GtkToolItem *toggle, RemminaConnectionWind
 	if (scaler_expand)
 		gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(menuitem), TRUE);
 	g_signal_connect(G_OBJECT(menuitem), "toggled", G_CALLBACK(rcw_scaler_expand), cnnwin);
+
+	return menu;
+}
+
+static void rcw_toolbar_scaler_option(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+	RemminaConnectionWindowPriv *priv;
+	RemminaConnectionObject *cnnobj;
+	GtkWidget *menu;
+
+	if (cnnwin->priv->toolbar_is_reconfiguring)
+		return;
+
+	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
+	priv = cnnwin->priv;
+
+	if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(toggle)))
+		return;
+
+	priv->sticky = TRUE;
+
+	menu = rcw_scaler_option_menu_new(cnnwin, cnnobj);
 
 	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_scaler_option_popdown), cnnwin);
 
@@ -1602,26 +1626,14 @@ static void rcw_toolbar_switch_page_popdown(GtkWidget *widget, RemminaConnection
 	rcw_floating_toolbar_show(cnnwin, FALSE);
 }
 
-static void rcw_toolbar_switch_page(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+/* Remotter: the list of tabs, for the drop-down and for the menu */
+static GtkWidget *rcw_switch_page_menu_new(RemminaConnectionWindow *cnnwin, RemminaConnectionObject *cnnobj)
 {
-	TRACE_CALL(__func__);
-
 	RemminaConnectionWindowPriv *priv = cnnwin->priv;
-	RemminaConnectionObject *cnnobj;
-
 	GtkWidget *menu;
 	GtkWidget *menuitem;
 	GtkWidget *image;
 	gint i, n;
-
-	if (priv->toolbar_is_reconfiguring)
-		return;
-	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
-
-	if (!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(toggle)))
-		return;
-
-	priv->sticky = TRUE;
 
 	menu = gtk_menu_new();
 
@@ -1641,6 +1653,28 @@ static void rcw_toolbar_switch_page(GtkToolItem *toggle, RemminaConnectionWindow
 		if (i == gtk_notebook_get_current_page(GTK_NOTEBOOK(priv->notebook)))
 			gtk_widget_set_sensitive(menuitem, FALSE);
 	}
+
+	return menu;
+}
+
+static void rcw_toolbar_switch_page(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+
+	RemminaConnectionWindowPriv *priv = cnnwin->priv;
+	RemminaConnectionObject *cnnobj;
+	GtkWidget *menu;
+
+	if (priv->toolbar_is_reconfiguring)
+		return;
+	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
+
+	if (!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(toggle)))
+		return;
+
+	priv->sticky = TRUE;
+
+	menu = rcw_switch_page_menu_new(cnnwin, cnnobj);
 
 	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_toolbar_switch_page_popdown),
 			 cnnwin);
@@ -1940,27 +1974,17 @@ static void rcw_toolbar_preferences_check(RemminaConnectionObject *cnnobj,
 	}
 }
 
-static void rcw_toolbar_preferences(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+/* Remotter: the connection's protocol preferences (quality, colour depth…),
+ * for the drop-down and for the menu. *n_items gets how many were added. */
+static GtkWidget *rcw_preferences_menu_new(RemminaConnectionObject *cnnobj, gint *n_items)
 {
-	TRACE_CALL(__func__);
-	RemminaConnectionWindowPriv *priv;
-	RemminaConnectionObject *cnnobj;
 	const RemminaProtocolFeature *feature;
 	GtkWidget *menu;
 	GtkWidget *menuitem;
 	gboolean separator;
 	gchar *domain;
 	gboolean enabled;
-
-	if (cnnwin->priv->toolbar_is_reconfiguring)
-		return;
-	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
-	priv = cnnobj->cnnwin->priv;
-
-	if (!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(toggle)))
-		return;
-
-	priv->sticky = TRUE;
+	gint n = 0;
 
 	separator = FALSE;
 
@@ -1983,15 +2007,40 @@ static void rcw_toolbar_preferences(GtkToolItem *toggle, RemminaConnectionWindow
 			rcw_toolbar_preferences_radio(cnnobj, cnnobj->remmina_file, menu, feature,
 						      domain, enabled);
 			separator = TRUE;
+			n++;
 			break;
 		case REMMINA_PROTOCOL_FEATURE_PREF_CHECK:
 			rcw_toolbar_preferences_check(cnnobj, menu, feature,
 						      domain, enabled);
+			n++;
 			break;
 		}
 	}
 
 	g_free(domain);
+	if (n_items)
+		*n_items = n;
+	return menu;
+}
+
+static void rcw_toolbar_preferences(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+	RemminaConnectionWindowPriv *priv;
+	RemminaConnectionObject *cnnobj;
+	GtkWidget *menu;
+
+	if (cnnwin->priv->toolbar_is_reconfiguring)
+		return;
+	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
+	priv = cnnobj->cnnwin->priv;
+
+	if (!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(toggle)))
+		return;
+
+	priv->sticky = TRUE;
+
+	menu = rcw_preferences_menu_new(cnnobj, NULL);
 
 	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_toolbar_preferences_popdown), cnnwin);
 
@@ -2059,11 +2108,10 @@ static void rcw_toolbar_menu(GtkToolItem *toggle, RemminaConnectionWindow *cnnwi
 	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_toolbar_menu_popdown), cnnwin);
 }
 
-static void rcw_toolbar_tools(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+/* Remotter: the protocol's tools (Send Ctrl+Alt+Del…) and keystrokes, for
+ * the drop-down and for the menu. *n_items gets how many were added. */
+static GtkWidget *rcw_tools_menu_new(RemminaConnectionObject *cnnobj, gint *n_items)
 {
-	TRACE_CALL(__func__);
-	RemminaConnectionWindowPriv *priv;
-	RemminaConnectionObject *cnnobj;
 	const RemminaProtocolFeature *feature;
 	GtkWidget *menu;
 	GtkWidget *menuitem = NULL;
@@ -2073,16 +2121,7 @@ static void rcw_toolbar_tools(GtkToolItem *toggle, RemminaConnectionWindow *cnnw
 	gchar **keystrokes;
 	gchar **keystroke_values;
 	gint i;
-
-	if (cnnwin->priv->toolbar_is_reconfiguring)
-		return;
-	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
-	priv = cnnobj->cnnwin->priv;
-
-	if (!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(toggle)))
-		return;
-
-	priv->sticky = TRUE;
+	gint n = 0;
 
 	domain = remmina_protocol_widget_get_domain(REMMINA_PROTOCOL_WIDGET(cnnobj->proto));
 	menu = gtk_menu_new();
@@ -2097,6 +2136,7 @@ static void rcw_toolbar_tools(GtkToolItem *toggle, RemminaConnectionWindow *cnnw
 			rcw_set_tooltip(menuitem, "", GPOINTER_TO_UINT(feature->opt3), 0);
 		gtk_widget_show(menuitem);
 		gtk_menu_shell_append(GTK_MENU_SHELL(menu), menuitem);
+		n++;
 
 		enabled = remmina_protocol_widget_query_feature_by_ref(REMMINA_PROTOCOL_WIDGET(cnnobj->proto), feature);
 		if (enabled) {
@@ -2149,6 +2189,7 @@ static void rcw_toolbar_tools(GtkToolItem *toggle, RemminaConnectionWindow *cnnw
 			"  • Unicode characters and other special characters that can't be translated to local key-codes won’t be sent to the server.\n"
 			"\n");
 		gtk_widget_set_tooltip_text(menuitem, k_tooltip);
+		n++;
 		gtk_menu_shell_append(GTK_MENU_SHELL(submenu_keystrokes), menuitem);
 		g_signal_connect_swapped(G_OBJECT(menuitem), "activate",
 						G_CALLBACK(remmina_protocol_widget_send_clipboard),
@@ -2157,6 +2198,30 @@ static void rcw_toolbar_tools(GtkToolItem *toggle, RemminaConnectionWindow *cnnw
 		
 		g_strfreev(keystrokes);
 	}
+
+	if (n_items)
+		*n_items = n;
+	return menu;
+}
+
+static void rcw_toolbar_tools(GtkToolItem *toggle, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+	RemminaConnectionWindowPriv *priv;
+	RemminaConnectionObject *cnnobj;
+	GtkWidget *menu;
+
+	if (cnnwin->priv->toolbar_is_reconfiguring)
+		return;
+	if (!(cnnobj = rcw_get_visible_cnnobj(cnnwin))) return;
+	priv = cnnobj->cnnwin->priv;
+
+	if (!gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(toggle)))
+		return;
+
+	priv->sticky = TRUE;
+
+	menu = rcw_tools_menu_new(cnnobj, NULL);
 
 	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_toolbar_tools_popdown), cnnwin);
 
@@ -2392,9 +2457,9 @@ static void rcw_update_pin(RemminaConnectionWindow *cnnwin)
 {
 	TRACE_CALL(__func__);
 	if (cnnwin->priv->pin_down)
-		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(cnnwin->priv->pin_button), "org.remmina.Remmina-pin-down-symbolic");
+		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(cnnwin->priv->pin_button), "com.digitalku.remotter-pin-down-symbolic");
 	else
-		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(cnnwin->priv->pin_button), "org.remmina.Remmina-pin-up-symbolic");
+		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(cnnwin->priv->pin_button), "com.digitalku.remotter-pin-up-symbolic");
 }
 
 static void rcw_toolbar_pin(GtkWidget *widget, RemminaConnectionWindow *cnnwin)
@@ -2403,6 +2468,170 @@ static void rcw_toolbar_pin(GtkWidget *widget, RemminaConnectionWindow *cnnwin)
 	remmina_pref.toolbar_pin_down = cnnwin->priv->pin_down = !cnnwin->priv->pin_down;
 	remmina_pref_save();
 	rcw_update_pin(cnnwin);
+}
+
+/* ---- Remotter: one menu instead of the icon toolbar ----
+ *
+ * The icon toolbar is still built (rcw_create_toolbar) and kept up to date by
+ * upstream's code, but never shown. A single menu button, in the window's
+ * header bar or in the fullscreen bar, opens this menu, which reads each tool
+ * item's state and sensitivity when it opens and acts through the same tool
+ * items, so every action keeps upstream's behaviour. */
+
+static gboolean rt_menu_destroy_idle(gpointer menu)
+{
+	gtk_widget_destroy(GTK_WIDGET(menu));
+	return G_SOURCE_REMOVE;
+}
+
+static void rt_menu_append(GtkWidget *menu, GtkWidget *item)
+{
+	gtk_widget_show(item);
+	gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+}
+
+static void rt_menu_separator(GtkWidget *menu)
+{
+	GList *children = gtk_container_get_children(GTK_CONTAINER(menu));
+	GList *last = g_list_last(children);
+
+	/* No separator first, and never two in a row */
+	if (last && !GTK_IS_SEPARATOR_MENU_ITEM(last->data))
+		rt_menu_append(menu, gtk_separator_menu_item_new());
+	g_list_free(children);
+}
+
+static void rt_menu_on_toggled(GtkCheckMenuItem *mi, GtkToolItem *item)
+{
+	gboolean active = gtk_check_menu_item_get_active(mi);
+
+	if (gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(item)) != active)
+		gtk_toggle_tool_button_set_active(GTK_TOGGLE_TOOL_BUTTON(item), active);
+}
+
+static void rt_menu_on_activate(GtkMenuItem *mi, GtkToolItem *item)
+{
+	g_signal_emit_by_name(item, "clicked");
+}
+
+static void rt_menu_add_toggle(GtkWidget *menu, const gchar *label, GtkToolItem *item)
+{
+	GtkWidget *mi;
+
+	if (!item || !gtk_widget_get_visible(GTK_WIDGET(item)))
+		return;
+	mi = gtk_check_menu_item_new_with_label(label);
+	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi),
+				       gtk_toggle_tool_button_get_active(GTK_TOGGLE_TOOL_BUTTON(item)));
+	gtk_widget_set_sensitive(mi, gtk_widget_get_sensitive(GTK_WIDGET(item)));
+	g_signal_connect(G_OBJECT(mi), "toggled", G_CALLBACK(rt_menu_on_toggled), item);
+	rt_menu_append(menu, mi);
+}
+
+static void rt_menu_add_action(GtkWidget *menu, const gchar *label, GtkToolItem *item)
+{
+	GtkWidget *mi;
+
+	if (!item || !gtk_widget_get_visible(GTK_WIDGET(item)))
+		return;
+	mi = gtk_menu_item_new_with_label(label);
+	gtk_widget_set_sensitive(mi, gtk_widget_get_sensitive(GTK_WIDGET(item)));
+	g_signal_connect(G_OBJECT(mi), "activate", G_CALLBACK(rt_menu_on_activate), item);
+	rt_menu_append(menu, mi);
+}
+
+static void rt_menu_add_submenu(GtkWidget *menu, const gchar *label, GtkWidget *submenu)
+{
+	GtkWidget *mi = gtk_menu_item_new_with_label(label);
+
+	gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi), submenu);
+	rt_menu_append(menu, mi);
+}
+
+static void rcw_remotter_menu_popdown(GtkWidget *menu, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+	cnnwin->priv->sticky = FALSE;
+	rcw_floating_toolbar_show(cnnwin, FALSE);
+	/* After the activated item's handler has run */
+	g_idle_add(rt_menu_destroy_idle, menu);
+}
+
+static void rcw_remotter_menu_popup(GtkWidget *button, RemminaConnectionWindow *cnnwin)
+{
+	TRACE_CALL(__func__);
+	RemminaConnectionWindowPriv *priv = cnnwin->priv;
+	RemminaConnectionObject *cnnobj = rcw_get_visible_cnnobj(cnnwin);
+	GtkWidget *menu, *sub;
+	gint n;
+
+	menu = gtk_menu_new();
+
+	if (cnnobj) {
+		/* View */
+		rt_menu_add_toggle(menu, _("Fullscreen"), priv->toolitem_fullscreen);
+		if (priv->fullscreen_option_button && gtk_widget_get_sensitive(priv->fullscreen_option_button))
+			rt_menu_add_submenu(menu, _("Fullscreen mode"), rcw_fullscreen_option_menu_new(cnnwin, cnnobj));
+		rt_menu_add_action(menu, _("Fit window to remote screen"), priv->toolitem_autofit);
+		rt_menu_add_toggle(menu, _("Dynamic resolution"), priv->toolitem_dynres);
+		rt_menu_add_toggle(menu, _("Scale to window"), priv->toolitem_scale);
+		if (priv->scaler_option_button && gtk_widget_get_sensitive(priv->scaler_option_button))
+			rt_menu_add_submenu(menu, _("Scaling"), rcw_scaler_option_menu_new(cnnwin, cnnobj));
+		rt_menu_add_toggle(menu, _("Use all monitors"), priv->toolitem_multimon);
+		rt_menu_separator(menu);
+
+		/* Input */
+		rt_menu_add_toggle(menu, _("View only"), priv->toolitem_viewonly);
+		rt_menu_add_toggle(menu, _("Grab keyboard"), priv->toolitem_grab);
+		sub = rcw_tools_menu_new(cnnobj, &n);
+		if (n > 0 && priv->toolitem_tools && gtk_widget_get_sensitive(GTK_WIDGET(priv->toolitem_tools)))
+			rt_menu_add_submenu(menu, _("Send keys and tools"), sub);
+		else
+			gtk_widget_destroy(sub);
+		sub = rcw_preferences_menu_new(cnnobj, &n);
+		if (n > 0 && priv->toolitem_preferences && gtk_widget_get_sensitive(GTK_WIDGET(priv->toolitem_preferences)))
+			rt_menu_add_submenu(menu, _("Connection settings"), sub);
+		else
+			gtk_widget_destroy(sub);
+		rt_menu_separator(menu);
+
+		/* Session */
+		if (gtk_notebook_get_n_pages(GTK_NOTEBOOK(priv->notebook)) > 1)
+			rt_menu_add_submenu(menu, _("Switch tab"), rcw_switch_page_menu_new(cnnwin, cnnobj));
+		rt_menu_add_action(menu, _("Duplicate connection"), priv->toolitem_duplicate);
+		rt_menu_add_action(menu, _("Take screenshot"), priv->toolitem_screenshot);
+	}
+	rt_menu_add_action(menu, _("Open main window"), priv->toolitem_new);
+	rt_menu_separator(menu);
+	rt_menu_add_action(menu, _("Minimize"), priv->toolitem_minimize);
+	if (cnnobj) {
+		rt_menu_add_action(menu, _("Reconnect"), priv->toolitem_reconnect);
+		rt_menu_add_action(menu, _("Disconnect"), priv->toolitem_disconnect);
+	}
+
+	priv->sticky = TRUE;
+	g_signal_connect(G_OBJECT(menu), "deactivate", G_CALLBACK(rcw_remotter_menu_popdown), cnnwin);
+	gtk_menu_popup_at_widget(GTK_MENU(menu), button, GDK_GRAVITY_SOUTH_EAST, GDK_GRAVITY_NORTH_EAST, NULL);
+}
+
+/* The menu button, as in the header bar and the fullscreen bar */
+static GtkWidget *rcw_remotter_menu_button_new(RemminaConnectionWindow *cnnwin)
+{
+	GtkWidget *button = gtk_button_new_from_icon_name("open-menu-symbolic", GTK_ICON_SIZE_BUTTON);
+
+	gtk_widget_set_tooltip_text(button, _("Menu"));
+	gtk_widget_set_focus_on_click(button, FALSE);
+	gtk_widget_set_valign(button, GTK_ALIGN_CENTER);
+	g_signal_connect(G_OBJECT(button), "clicked", G_CALLBACK(rcw_remotter_menu_popup), cnnwin);
+	gtk_widget_show(button);
+	return button;
+}
+
+static void rcw_remotter_sync_title(GObject *window, GParamSpec *pspec, GtkHeaderBar *headerbar)
+{
+	const gchar *title = gtk_window_get_title(GTK_WINDOW(window));
+
+	gtk_header_bar_set_title(headerbar, (title && *title) ? title : "Remotter");
 }
 
 static GtkWidget *
@@ -2435,7 +2664,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 	if (is_floating){
 			/* The pin button */
 		GtkToolItem* pinbutton = gtk_toggle_tool_button_new();
-		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(pinbutton), "org.remmina.Remmina-pin-down-symbolic");
+		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(pinbutton), "com.digitalku.remotter-pin-down-symbolic");
 		gtk_widget_show(GTK_WIDGET(pinbutton));
 		gtk_toolbar_insert(GTK_TOOLBAR(toolbar), pinbutton, -1);
 	#if GTK_CHECK_VERSION(3, 20, 0)
@@ -2461,9 +2690,9 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 	priv->toolitem_menu = toolitem;
 
 	/* Open Main window */
-	toolitem = gtk_tool_button_new(NULL, "Open Remmina Main window");
+	toolitem = gtk_tool_button_new(NULL, "Open Remotter Main window");
 	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "go-home-symbolic");
-	gtk_tool_item_set_tooltip_text(toolitem, _("Open the Remmina main window"));
+	gtk_tool_item_set_tooltip_text(toolitem, _("Open the Remotter main window"));
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
 	g_signal_connect(G_OBJECT(toolitem), "clicked", G_CALLBACK(rcw_toolbar_open_main), cnnwin);
@@ -2472,7 +2701,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Duplicate session */
 	toolitem = gtk_tool_button_new(NULL, "Duplicate connection");
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-duplicate-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-duplicate-symbolic");
 	gtk_tool_item_set_tooltip_text(toolitem, _("Duplicate current connection"));
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
@@ -2489,7 +2718,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Auto-Fit */
 	toolitem = gtk_tool_button_new(NULL, NULL);
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-fit-window-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-fit-window-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Resize the window to fit in remote resolution"),
 			remmina_pref.shortcutkey_autofit, 0);
 	g_signal_connect(G_OBJECT(toolitem), "clicked", G_CALLBACK(rcw_toolbar_autofit), cnnwin);
@@ -2500,7 +2729,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Fullscreen toggle */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-fullscreen-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-fullscreen-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Toggle fullscreen mode"),
 			remmina_pref.shortcutkey_fullscreen, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
@@ -2532,7 +2761,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 	gtk_container_add(GTK_CONTAINER(toolitem), widget);
 
 #if GTK_CHECK_VERSION(3, 14, 0)
-	arrow = gtk_image_new_from_icon_name("org.remmina.Remmina-pan-down-symbolic", GTK_ICON_SIZE_SMALL_TOOLBAR);
+	arrow = gtk_image_new_from_icon_name("com.digitalku.remotter-pan-down-symbolic", GTK_ICON_SIZE_SMALL_TOOLBAR);
 #else
 	arrow = gtk_arrow_new(GTK_ARROW_DOWN, GTK_SHADOW_NONE);
 #endif
@@ -2546,7 +2775,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 	/* Multi monitor */
 	if (n_monitors > 1) {
 		toolitem = gtk_toggle_tool_button_new();
-		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-multi-monitor-symbolic");
+		gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-multi-monitor-symbolic");
 		rcw_set_tooltip(GTK_WIDGET(toolitem), _("Multi monitor"),
 				remmina_pref.shortcutkey_multimon, 0);
 		gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
@@ -2562,7 +2791,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Dynamic Resolution Update */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-dynres-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-dynres-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Toggle dynamic resolution update"),
 			remmina_pref.shortcutkey_dynres, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
@@ -2572,7 +2801,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Scaler button */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-scale-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-scale-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Toggle scaled mode"), remmina_pref.shortcutkey_scale, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
@@ -2582,7 +2811,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 	/* View only mode */
 	// Widget set_sensitive setting is determined in rco_update_toolbar by the plugin protocol
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-password-reveal-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-password-reveal-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("View only mode"), remmina_pref.shortcutkey_viewonly, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_set_name(GTK_WIDGET(toolitem), "viewonly");
@@ -2607,7 +2836,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 		gtk_widget_set_name(widget, "remmina-small-button");
 	gtk_container_add(GTK_CONTAINER(toolitem), widget);
 #if GTK_CHECK_VERSION(3, 14, 0)
-	arrow = gtk_image_new_from_icon_name("org.remmina.Remmina-pan-down-symbolic", GTK_ICON_SIZE_SMALL_TOOLBAR);
+	arrow = gtk_image_new_from_icon_name("com.digitalku.remotter-pan-down-symbolic", GTK_ICON_SIZE_SMALL_TOOLBAR);
 #else
 	arrow = gtk_arrow_new(GTK_ARROW_DOWN, GTK_SHADOW_NONE);
 #endif
@@ -2623,7 +2852,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Switch tabs */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-switch-page-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-switch-page-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Switch tab pages"), remmina_pref.shortcutkey_prevtab,
 			remmina_pref.shortcutkey_nexttab);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
@@ -2633,7 +2862,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Grab keyboard button */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-keyboard-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-keyboard-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Grab all keyboard events"),
 			remmina_pref.shortcutkey_grab, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
@@ -2650,7 +2879,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Preferences */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-preferences-system-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-preferences-system-symbolic");
 	gtk_tool_item_set_tooltip_text(toolitem, _("Preferences"));
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
@@ -2659,7 +2888,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Tools */
 	toolitem = gtk_toggle_tool_button_new();
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-system-run-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-system-run-symbolic");
 	gtk_tool_button_set_label(GTK_TOOL_BUTTON(toolitem), _("_Tools"));
 	gtk_tool_item_set_tooltip_text(toolitem, _("Tools"));
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
@@ -2673,7 +2902,7 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 	gtk_widget_show(GTK_WIDGET(toolitem));
 
 	toolitem = gtk_tool_button_new(NULL, "_Screenshot");
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-camera-photo-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-camera-photo-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Screenshot"), remmina_pref.shortcutkey_screenshot, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
@@ -2687,29 +2916,32 @@ rcw_create_toolbar(RemminaConnectionWindow *cnnwin, gint mode, gboolean is_float
 
 	/* Minimize */
 	toolitem = gtk_tool_button_new(NULL, "_Bottom");
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-go-bottom-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-go-bottom-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Minimize window"), remmina_pref.shortcutkey_minimize, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
 	g_signal_connect(G_OBJECT(toolitem), "clicked", G_CALLBACK(rcw_toolbar_minimize), cnnwin);
 	if (kioskmode)
 		gtk_widget_set_sensitive(GTK_WIDGET(toolitem), FALSE);
+	priv->toolitem_minimize = toolitem;
 
 	/* Reconnect */
 	toolitem = gtk_tool_button_new(NULL, "_Reconnect");
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-reconnect-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-reconnect-symbolic");
 	gtk_widget_set_tooltip_text(GTK_WIDGET(toolitem), _("Reconnect"));
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
 	g_signal_connect(G_OBJECT(toolitem), "clicked", G_CALLBACK(rcw_toolbar_reconnect), cnnwin);
+	priv->toolitem_reconnect = toolitem;
 
 	/* Disconnect */
 	toolitem = gtk_tool_button_new(NULL, "_Disconnect");
-	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "org.remmina.Remmina-disconnect-symbolic");
+	gtk_tool_button_set_icon_name(GTK_TOOL_BUTTON(toolitem), "com.digitalku.remotter-disconnect-symbolic");
 	rcw_set_tooltip(GTK_WIDGET(toolitem), _("Disconnect"), remmina_pref.shortcutkey_disconnect, 0);
 	gtk_toolbar_insert(GTK_TOOLBAR(toolbar), toolitem, -1);
 	gtk_widget_show(GTK_WIDGET(toolitem));
 	g_signal_connect(G_OBJECT(toolitem), "clicked", G_CALLBACK(rcw_toolbar_disconnect), cnnwin);
+	priv->toolitem_disconnect = toolitem;
 
 	priv->toolbar_is_reconfiguring = FALSE;
 	return toolbar;
@@ -2882,12 +3114,10 @@ static void rcw_set_toolbar_visibility(RemminaConnectionWindow *cnnwin)
 	TRACE_CALL(__func__);
 	RemminaConnectionWindowPriv *priv = cnnwin->priv;
 
-	if (priv->view_mode == SCROLLED_WINDOW_MODE) {
-		if (remmina_pref.hide_connection_toolbar)
-			gtk_widget_hide(priv->toolbar);
-		else
-			gtk_widget_show(priv->toolbar);
-	}
+	/* Remotter: the icon toolbar is never shown; the header bar's menu
+	 * button replaces it (rcw_remotter_menu_popup) */
+	if (priv->view_mode == SCROLLED_WINDOW_MODE && priv->toolbar)
+		gtk_widget_hide(priv->toolbar);
 }
 
 #if DEBUG_KB_GRABBING
@@ -3275,7 +3505,12 @@ static void rcw_create_floating_toolbar(RemminaConnectionWindow *cnnwin, gint mo
 	gtk_container_add(GTK_CONTAINER(ftb_widget), vbox);
 
 	tb = rcw_create_toolbar(cnnwin, mode, TRUE);
-	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	/* Remotter: the icons stay hidden; the bar holds the connection's name
+	 * and the menu button that replaces them */
+	gtk_widget_hide(tb);
+	gtk_widget_set_no_show_all(tb, TRUE);
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+	gtk_container_set_border_width(GTK_CONTAINER(hbox), 4);
 	gtk_widget_show(hbox);
 
 	label = gtk_label_new("");
@@ -3283,28 +3518,12 @@ static void rcw_create_floating_toolbar(RemminaConnectionWindow *cnnwin, gint mo
 	gtk_widget_show(label);
 
 	gtk_box_pack_start(GTK_BOX(hbox), label, TRUE, TRUE, 0);
+	gtk_box_pack_end(GTK_BOX(hbox), rcw_remotter_menu_button_new(cnnwin), FALSE, FALSE, 0);
 
 	priv->floating_toolbar_label = label;
 
-	if (remmina_pref.floating_toolbar_placement == FLOATING_TOOLBAR_PLACEMENT_BOTTOM || 
-		remmina_pref.floating_toolbar_placement == FLOATING_TOOLBAR_PLACEMENT_BOTTOM_RIGHT || 
-		remmina_pref.floating_toolbar_placement == FLOATING_TOOLBAR_PLACEMENT_BOTTOM_LEFT) {
-			if (remmina_pref.fullscreen_toolbar_visibility != FLOATING_TOOLBAR_VISIBILITY_MINIMAL){
-				gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 0);
-				gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
-			}
-			else{
-				gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
-			}
-	} else {
-		if (remmina_pref.fullscreen_toolbar_visibility != FLOATING_TOOLBAR_VISIBILITY_MINIMAL){
-			gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
-			gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 0);
-		}
-		else{
-			gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
-		}
-	}
+	gtk_box_pack_start(GTK_BOX(vbox), hbox, FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), tb, FALSE, FALSE, 0);
 
 	priv->floating_toolbar_widget = ftb_widget;
 	gtk_widget_show(ftb_widget);
@@ -3442,20 +3661,20 @@ static gboolean rcw_map_event_fullscreen(GtkWidget *widget, GdkEvent *event, gpo
 	REMMINA_DEBUG("Mapping: %s", gtk_widget_get_name(widget));
 
 	if (!REMMINA_IS_CONNECTION_WINDOW(widget)) {
-		REMMINA_DEBUG("Remmina Connection Window undefined, cannot go fullscreen");
+		REMMINA_DEBUG("Remotter Connection Window undefined, cannot go fullscreen");
 		return FALSE;
 	}
 
 	cnnobj = rcw_get_visible_cnnobj((RemminaConnectionWindow *)widget);
 	if (!cnnobj) {
-		REMMINA_DEBUG("Remmina Connection Object undefined, cannot go fullscreen");
+		REMMINA_DEBUG("Remotter Connection Object undefined, cannot go fullscreen");
 		return FALSE;
 	}
 
 	RemminaProtocolWidget *gp = REMMINA_PROTOCOL_WIDGET(cnnobj->proto);
 
 	if (!gp)
-		REMMINA_DEBUG("Remmina Protocol Widget undefined, cannot go fullscreen");
+		REMMINA_DEBUG("Remotter Protocol Widget undefined, cannot go fullscreen");
 
 	if (remmina_protocol_widget_get_multimon(gp) >= 1) {
 		REMMINA_DEBUG("Fullscreen on all monitor");
@@ -3894,13 +4113,29 @@ static RemminaConnectionWindow *rcw_create_scrolled(gint width, gint height, gbo
 
 	cnnwin = rcw_new(FALSE, 0);
 	gtk_widget_set_name(GTK_WIDGET(cnnwin), "remmina-connection-window-scrolled");
+
+	/* Remotter: a header bar with the connection's name and one menu button,
+	 * instead of upstream's icon toolbar on the side */
+	{
+		GtkWidget *headerbar = gtk_header_bar_new();
+
+		gtk_header_bar_set_show_close_button(GTK_HEADER_BAR(headerbar), TRUE);
+		gtk_header_bar_set_title(GTK_HEADER_BAR(headerbar), "Remotter");
+		gtk_header_bar_pack_end(GTK_HEADER_BAR(headerbar), rcw_remotter_menu_button_new(cnnwin));
+		g_signal_connect(G_OBJECT(cnnwin), "notify::title", G_CALLBACK(rcw_remotter_sync_title), headerbar);
+		gtk_widget_show(headerbar);
+		gtk_window_set_titlebar(GTK_WINDOW(cnnwin), headerbar);
+	}
+
 	gtk_widget_realize(GTK_WIDGET(cnnwin));
 
 	gtk_window_set_default_size(GTK_WINDOW(cnnwin), width, height);
 	g_object_set(settings, "gtk-application-prefer-dark-theme", remmina_pref.dark_theme, NULL);
 
-	/* Create the toolbar */
+	/* Create the toolbar. Remotter: built for its tool items' state, never shown */
 	toolbar = rcw_create_toolbar(cnnwin, SCROLLED_WINDOW_MODE, FALSE);
+	gtk_widget_hide(toolbar);
+	gtk_widget_set_no_show_all(toolbar, TRUE);
 
 	/* Create the notebook */
 	notebook = rcw_create_notebook(cnnwin);
@@ -4615,7 +4850,16 @@ static void rco_on_disconnect(RemminaProtocolWidget *gp, gpointer data)
 		}
 		cnnobj->viewport = NULL;
 		mp = remmina_message_panel_new();
-		remmina_message_panel_setup_message(mp, remmina_protocol_widget_get_error_message(gp), cb_lasterror_confirmed, gp);
+		{
+			/* Remotter: the whole report, not the one-line message */
+			const gchar *errmsg = remmina_protocol_widget_get_error_message(gp);
+			gchar *headline = remotter_error_headline(errmsg);
+			gchar *report = remotter_error_report_build(cnnobj->remmina_file, errmsg);
+			remotter_error_report_save(report);
+			remmina_message_panel_setup_error(mp, headline, report, cb_lasterror_confirmed, gp);
+			g_free(report);
+			g_free(headline);
+		}
 		rco_show_message_panel(gp->cnnobj, mp);
 		REMMINA_DEBUG("Could not disconnect");
 	} else {
@@ -4791,10 +5035,8 @@ GtkWidget *rcw_open_from_file_full(RemminaFile *remminafile, GCallback disconnec
 		GtkWindow *wparent;
 		wparent = remmina_main_get_window();
 		msg = remmina_protocol_widget_get_error_message((RemminaProtocolWidget *)cnnobj->proto);
-		dialog = gtk_message_dialog_new(wparent, GTK_DIALOG_DESTROY_WITH_PARENT,
-						GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE, "%s", msg);
-		gtk_dialog_run(GTK_DIALOG(dialog));
-		gtk_widget_destroy(dialog);
+		/* Remotter: the full report, with a Copy button */
+		remotter_error_dialog_run(wparent, remminafile, msg);
 		/* We should destroy cnnobj->proto and cnnobj now… TODO: Fix this leak */
 		return NULL;
 	}
@@ -5000,7 +5242,7 @@ void rco_destroy_message_panel(RemminaConnectionObject *cnnobj, RemminaMessagePa
 	g_list_free(childs);
 
 	if (cc == NULL) {
-		printf("Remmina: Warning. There was a request to destroy a RemminaMessagePanel that is not on the page\n");
+		printf("Remotter: Warning. There was a request to destroy a RemminaMessagePanel that is not on the page\n");
 		return;
 	}
 	was_visible = gtk_widget_is_visible(GTK_WIDGET(mp));

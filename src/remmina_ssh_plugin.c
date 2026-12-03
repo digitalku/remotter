@@ -724,7 +724,7 @@ static GtkWidget *remmina_plugin_pop_search_new(GtkWidget *relative_to, RemminaP
 	search_widget->has_regex = FALSE;
 	search_widget->regex_pattern = NULL;
 
-	search_widget->builder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_search.glade");
+	search_widget->builder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_search.glade");
 	search_widget->window = GTK_WIDGET(GET_OBJECT("RemminaSearchWidget"));
 	search_widget->search_entry = GTK_WIDGET(GET_OBJECT("search_entry"));
 	search_widget->search_prev_button = GTK_WIDGET(GET_OBJECT("search_prev_button"));
@@ -850,7 +850,6 @@ static void remmina_plugin_ssh_popup_ui(RemminaProtocolWidget *gp)
 	GtkWidget *font_incr = gtk_menu_item_new_with_label(_("Increase font size (host+Page Up)"));
 	GtkWidget *font_decr = gtk_menu_item_new_with_label(_("Decrease font size (host+Page Down)"));
 	GtkWidget *find_text = gtk_menu_item_new_with_label(_("Find text (host+G)"));
-	GtkWidget *sftp = gtk_menu_item_new_with_label(_("Open SFTP transfer…"));
 
 	gtk_menu_shell_append(GTK_MENU_SHELL(menu), select_all);
 	gtk_menu_shell_append(GTK_MENU_SHELL(menu), copy);
@@ -859,7 +858,7 @@ static void remmina_plugin_ssh_popup_ui(RemminaProtocolWidget *gp)
 	gtk_menu_shell_append(GTK_MENU_SHELL(menu), font_incr);
 	gtk_menu_shell_append(GTK_MENU_SHELL(menu), font_decr);
 	gtk_menu_shell_append(GTK_MENU_SHELL(menu), find_text);
-	gtk_menu_shell_append(GTK_MENU_SHELL(menu), sftp);
+	/* Remotter: no SFTP, so no "Open SFTP transfer…" entry */
 
 	g_signal_connect(G_OBJECT(gpdata->vte), "button_press_event",
 			 G_CALLBACK(remmina_ssh_plugin_popup_menu), menu);
@@ -878,8 +877,7 @@ static void remmina_plugin_ssh_popup_ui(RemminaProtocolWidget *gp)
 			 G_CALLBACK(remmina_plugin_ssh_vte_decrease_font), gpdata->vte);
 	g_signal_connect(G_OBJECT(find_text), "activate",
 			 G_CALLBACK(remmina_plugin_pop_search), gp);
-	g_signal_connect(G_OBJECT(sftp), "activate",
-			 G_CALLBACK(remmina_plugin_ssh_call_sftp), gp);
+	(void)remmina_plugin_ssh_call_sftp;
 
 	gtk_widget_show_all(menu);
 }
@@ -1040,7 +1038,7 @@ remmina_plugin_ssh_terminal_init(RemminaProtocolWidget *gp, gboolean is_terminal
 	 */
 	const gchar *color_name = remmina_plugin_service->file_get_string(remminafile, "ssh_color_scheme");
 
-	gchar *remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", "theme", NULL);
+	gchar *remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, "theme", NULL);
 	gchar *remmina_colors_file = g_strdup_printf("%s/%s.colors", remmina_dir, color_name);
 	g_free(remmina_dir);
 
@@ -1052,7 +1050,7 @@ remmina_plugin_ssh_terminal_init(RemminaProtocolWidget *gp, gboolean is_terminal
 		const gchar *const *dirs = g_get_system_data_dirs();
 
 		for (i = 0; dirs[i] != NULL; ++i) {
-			remmina_dir = g_build_path("/", dirs[i], "remmina", "theme", NULL);
+			remmina_dir = g_build_path("/", dirs[i], REMOTTER_DIR_NAME, "theme", NULL);
 			GDir *system_data_dir = g_dir_open(remmina_dir, 0, &error);
 			// ignoring this error is OK, because the folder may not exist
 			if (error) {
@@ -1301,7 +1299,7 @@ remmina_plugin_ssh_terminal_init(RemminaProtocolWidget *gp, gboolean is_terminal
 	GFile *rf = g_file_new_for_path(remminafile->filename);
 
 	if (remmina_plugin_service->file_get_string(remminafile, "sshlogfolder") == NULL)
-		dir = g_build_path("/", g_get_user_cache_dir(), "remmina", NULL);
+		dir = g_build_path("/", g_get_user_cache_dir(), REMOTTER_DIR_NAME, NULL);
 	else
 		dir = remmina_plugin_service->file_get_string(remminafile, "sshlogfolder");
 
@@ -1563,7 +1561,7 @@ static gpointer ssh_terminal_palette[] =
 	"3",  "Solarized Dark",
 	"4",  "Solarized Light",
 	"5",  "XTerm",
-	"6",  "Custom (Configured in Remmina preferences)",
+	"6",  "Custom (Configured in Remotter preferences)",
 	NULL, NULL
 };
 
@@ -1579,7 +1577,6 @@ static RemminaProtocolFeature remmina_plugin_ssh_features[] =
 	{ REMMINA_PROTOCOL_FEATURE_TYPE_TOOL, REMMINA_PLUGIN_SSH_FEATURE_TOOL_INCREASE_FONT, N_("Increase font size"),	N_("_Increase font size"), NULL },
 	{ REMMINA_PROTOCOL_FEATURE_TYPE_TOOL, REMMINA_PLUGIN_SSH_FEATURE_TOOL_DECREASE_FONT, N_("Decrease font size"),	N_("_Decrease font size"), NULL },
 	{ REMMINA_PROTOCOL_FEATURE_TYPE_TOOL, REMMINA_PLUGIN_SSH_FEATURE_TOOL_SEARCH,	     N_("Find text"),		N_("_Find text"),	   NULL },
-	{ REMMINA_PROTOCOL_FEATURE_TYPE_TOOL, REMMINA_PROTOCOL_FEATURE_TOOL_SFTP,	     N_("Open SFTP transfer…"), "folder-remote",	   NULL },
 	{ REMMINA_PROTOCOL_FEATURE_TYPE_END,  0,					     NULL,			NULL,			   NULL }
 };
 
@@ -1622,8 +1619,8 @@ static gchar log_tips[] =
 	   "  • %t is substituted with the SSH server name\n"
 	   "  • %u is substituted with the username\n"
 	   "  • %U is substituted with the SSH username\n"
-	   "  • %p is substituted with Remmina profile name\n"
-	   "  • %g is substituted with Remmina profile group name\n"
+	   "  • %p is substituted with Remotter profile name\n"
+	   "  • %g is substituted with Remotter profile group name\n"
 	   "  • %d is substituted with local date and time in ISO 8601 format\n");
 
 /**
@@ -1647,7 +1644,7 @@ static const RemminaProtocolSetting remmina_ssh_advanced_settings[] =
 	{ REMMINA_PROTOCOL_SETTING_TYPE_TEXT,	"ssh_hostkeytypes",	  N_("Preferred server host key types"),      FALSE, NULL,		   NULL										 },
 	{ REMMINA_PROTOCOL_SETTING_TYPE_TEXT,   "sshlogfolder",		  N_("Folder for SSH session log"),	      FALSE, NULL,		   N_("Full path of an existing folder")					 },
 	{ REMMINA_PROTOCOL_SETTING_TYPE_TEXT,	"sshlogname",		  N_("Filename for SSH session log"),	      FALSE, NULL,		   log_tips									 },
-	{ REMMINA_PROTOCOL_SETTING_TYPE_CHECK,	"sshlogenabled",	  N_("Log SSH session when exiting Remmina"), FALSE, NULL,		   NULL										 },
+	{ REMMINA_PROTOCOL_SETTING_TYPE_CHECK,	"sshlogenabled",	  N_("Log SSH session when exiting Remotter"), FALSE, NULL,		   NULL										 },
 	{ REMMINA_PROTOCOL_SETTING_TYPE_CHECK,	"sshsavesession",	  N_("Log SSH session asynchronously"),	      TRUE,  NULL,		   N_("Saving the session asynchronously may have a notable performance impact") },
 	{ REMMINA_PROTOCOL_SETTING_TYPE_CHECK,	"audiblebell",		  N_("Audible terminal bell"),		      FALSE, NULL,		   NULL										 },
 	{ REMMINA_PROTOCOL_SETTING_TYPE_CHECK,	"ssh_forward_x11",	  N_("SSH X11 Forwarding"),			      TRUE,  NULL,		   NULL										 },
@@ -1678,8 +1675,8 @@ static RemminaProtocolPlugin remmina_plugin_ssh =
 	N_("SSH - Secure Shell"),                       /**< Description */
 	GETTEXT_PACKAGE,                                /**< Translation domain */
 	VERSION,                                        /**< Version number */
-	"org.remmina.Remmina-ssh-symbolic",             /**< Icon for normal connection */
-	"org.remmina.Remmina-ssh-symbolic",             /**< Icon for SSH connection */
+	"com.digitalku.remotter-ssh-symbolic",             /**< Icon for normal connection */
+	"com.digitalku.remotter-ssh-symbolic",             /**< Icon for SSH connection */
 	remmina_ssh_basic_settings,                     /**< Array for basic settings */
 	remmina_ssh_advanced_settings,                  /**< Array for advanced settings */
 	REMMINA_PROTOCOL_SSH_SETTING_TUNNEL,            /**< SSH settings type */
@@ -1708,8 +1705,8 @@ static RemminaProtocolPlugin remmina_plugin_terminal =
 	N_("Local Terminal"),                       /**< Description */
 	GETTEXT_PACKAGE,                                /**< Translation domain */
 	VERSION,                                        /**< Version number */
-	"org.remmina.Remmina-tool-symbolic",             /**< Icon for normal connection */
-	"org.remmina.Remmina-tool-symbolic",           /**< Icon for SSH connection */
+	"com.digitalku.remotter-tool-symbolic",             /**< Icon for normal connection */
+	"com.digitalku.remotter-tool-symbolic",           /**< Icon for SSH connection */
 	remmina_terminal_basic_settings,				/**< Array for basic settings */
 	NULL			,                 				/**< Array for advanced settings */
 	REMMINA_PROTOCOL_SSH_SETTING_NONE,            /**< SSH settings type */
@@ -1755,7 +1752,7 @@ remmina_ssh_plugin_load_terminal_palettes(gpointer *ssh_terminal_palette_new)
 
 	for (i = 0; dirs[i] != NULL; ++i) {
 		GDir *system_data_dir = NULL;
-		gchar *remmina_dir = g_build_path("/", dirs[i], "remmina", "theme", NULL);
+		gchar *remmina_dir = g_build_path("/", dirs[i], REMOTTER_DIR_NAME, "theme", NULL);
 		system_data_dir = g_dir_open(remmina_dir, 0, &error);
 		g_free(remmina_dir);
 		// ignoring this error is OK, because the folder may not exist
@@ -1780,7 +1777,7 @@ remmina_ssh_plugin_load_terminal_palettes(gpointer *ssh_terminal_palette_new)
 	}
 
 	/* ~/.config/remmina/colors */
-	gchar *remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", "theme", NULL);
+	gchar *remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, "theme", NULL);
 	GDir *user_data_dir;
 
 	user_data_dir = g_dir_open(remmina_dir, 0, &error);
@@ -1864,7 +1861,8 @@ remmina_ssh_plugin_register(void)
 	remmina_plugin_ssh.advanced_settings = (RemminaProtocolSetting *)settings;
 
 	remmina_plugin_service->register_plugin((RemminaPlugin *)&remmina_plugin_ssh);
-	remmina_plugin_service->register_plugin((RemminaPlugin *)&remmina_plugin_terminal);
+	/* Remotter: RDP, VNC and SSH only, no Local Terminal */
+	(void)&remmina_plugin_terminal;
 
 	ssh_threads_set_callbacks(ssh_threads_get_pthread());
 	ssh_init();

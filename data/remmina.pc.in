@@ -3,10 +3,10 @@ exec_prefix=@exec_prefix@
 libdir=@libdir@
 includedir=@includedir@
 
-Name: Remmina
-Description: The GTK+ Remote Desktop Client
+Name: Remotter
+Description: Remotter plugin headers (a fork of Remmina)
 Version: @VERSION@
 Requires: 
 Libs: 
-Cflags: -I${includedir}
+Cflags: -I${includedir}/remotter
 

@@ -1,54 +1,41 @@
-[![](https://img.shields.io/liberapay/receives/Remmina.svg?logo=liberapay)](https://liberapay.com/Remmina/donate)
-[![](https://img.shields.io/liberapay/patrons/remmina.svg?logo=liberapay)](https://liberapay.com/Remmina/donate)
-[![](https://opencollective.com/remmina/tiers/badge.svg)](https://opencollective.com/remmina)
-[![Build Status](https://gitlab.com/Remmina/Remmina/badges/master/pipeline.svg)](https://gitlab.com/Remmina/Remmina/pipelines)
-[![Translation status](https://hosted.weblate.org/widgets/remmina/-/remmina/svg-badge.svg)](https://hosted.weblate.org/engage/remmina/?utm_source=widget)
-[![remmina](https://snapcraft.io//remmina/badge.svg)](https://snapcraft.io/remmina)
+# Remotter
 
-## Remmina remote desktop client
+A remote desktop client for checking customers' servers, made by Digitalku.
+Remotter is a fork of [Remmina](https://gitlab.com/Remmina/Remmina) 1.4.41
+and connects over **RDP, VNC and SSH**.
 
-*Use other desktops remotely, from a tiny screen or large monitors.*
+## What is different from Remmina
 
+- **Windows 7 works out of the box.** RDP uses OpenSSL security level 0 unless
+  a profile sets another level, so Windows 7 and Windows Server 2008 R2, which
+  only speak TLS 1.0, connect without changing anything.
+- **Full error reports.** When a connection fails or drops, Remotter shows
+  everything it knows: FreeRDP's error code and its meaning, what the server
+  said, the security settings that were tried, the FreeRDP log of that attempt,
+  the connection details and what to check next. One click copies the report,
+  and every report is also kept in `~/.local/share/remotter/connection-errors.log`.
+- **Resolution under Quick Connect.** Choose the remote desktop size next to
+  the address bar; Remotter remembers it for the next start.
+- RDP, VNC and SSH only, English only, and nothing is sent to remmina.org.
 
-* RDP, VNC, SPICE, X2Go, SSH, WWW (HTTP protocol) and EXEC network protocols are supported.
-* Written in GTK, with a port to Qt underway.
-* Released as "remmina" (the main program) and "remmina-plugins".
+Remotter keeps its own settings and profiles (`~/.config/remotter`,
+`~/.local/share/remotter`) and runs beside an installed Remmina.
 
-### Installation
+## Installing
 
-[How to install Remmina](https://remmina.org/how-to-install-remmina/),
-editable on [the wiki](https://gitlab.com/Remmina/Remmina/-/wikis/home).
+From the Digitalku Flatpak remote:
 
-### Configuration
+```sh
+flatpak install https://flatpak.digitalku.com/com.digitalku.remotter.flatpakref
+```
 
-Set up everything from the graphical interface, or from $HOME/.config/remmina
+## Building
 
-### Contributing
+See [CLAUDE.md](CLAUDE.md#building-and-running-locally-ubuntu-2604) for the
+packages and commands on Ubuntu 26.04.
 
-1. Fork it
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create a new merge request
+## License
 
-There are [other ways](CONTRIBUTING.md) to contribute too, get in contact on IRC (#remmina on libera.chat), or on [Matrix](https://riot.im/app/#/group/+remmina:matrix.org).
-
-### Donations
-
-This is the website [donation page](https://remmina.org/wp/donations/).
-[THANKS](THANKS.md) is a list of supporters.
-
-### Authors
-
-Maintained by [Hiroyuki Tanaka](https://gitlab.com/myheroyuki), [Antenore Gatta](https://gitlab.com/antenore), [Giovanni Panozzo](https://gitlab.com/giox069) and [Allan Nordhøy](https://gitlab.com/kingu).
-Add yourself in [AUTHORS](AUTHORS) if you have contributed.
-
-### Resources
-
- * [Website](https://www.remmina.org/)
- * IRC room on libera.chat, in the #remmina channel, you can also use a [web client](https://web.libera.chat/?nick=remminer|?#remmina).
-
-### License
-
-Copylefted libre software, licensed [GPLv2+](https://gitlab.com/Remmina/Remmina/blob/master/COPYING). \
-Initially developed by [Vic Lee](https://github.com/llyzs).
+GPL-2.0-or-later with the OpenSSL exception, as Remmina. See
+[COPYING](COPYING) and [LICENSE.OpenSSL](LICENSE.OpenSSL). Remmina's authors
+are credited in [AUTHORS](AUTHORS) and in the About dialog.

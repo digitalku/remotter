@@ -66,14 +66,13 @@ set(ICON96_DATA 96x96/apps/${REMMINA_ICON}.png)
 set(ICON128_DATA 128x128/apps/${REMMINA_ICON}.png)
 set(ICON256_DATA 256x256/apps/${REMMINA_ICON}.png)
 set(ICON512_DATA 512x512/apps/${REMMINA_ICON}.png)
-set(STATUS16_DATA 16x16/status/org.remmina.Remmina-status.svg)
-set(STATUS22_DATA 22x22/status/org.remmina.Remmina-status.svg)
-set(STATUS24_DATA 24x24/status/org.remmina.Remmina-status.svg)
-set(STATUS32_DATA 32x32/status/org.remmina.Remmina-status.svg)
-set(STATUS48_DATA 48x48/status/org.remmina.Remmina-status.svg)
-set(STATUS64_DATA 64x64/status/org.remmina.Remmina-status.svg)
+set(STATUS16_DATA 16x16/status/com.digitalku.remotter-status.svg)
+set(STATUS22_DATA 22x22/status/com.digitalku.remotter-status.svg)
+set(STATUS24_DATA 24x24/status/com.digitalku.remotter-status.svg)
+set(STATUS32_DATA 32x32/status/com.digitalku.remotter-status.svg)
+set(STATUS48_DATA 48x48/status/com.digitalku.remotter-status.svg)
+set(STATUS64_DATA 64x64/status/com.digitalku.remotter-status.svg)
 set(ICONSVG_DATA scalable/apps/${REMMINA_ICON}.svg)
-set(ICONSVG_RM_DATA scalable/apps/remmina-symbolic.svg)
 set(ICONSVG_ORG_DATA scalable/apps/${REMMINA_ICON}-symbolic.svg)
 set(ICONSYM_ORG_DATA scalable/apps/${REMMINA_ICON}-symbolic.svg)
 
@@ -96,26 +95,25 @@ install(FILES ${STATUS24_DATA} DESTINATION ${STATUS24_DIR})
 install(FILES ${STATUS32_DATA} DESTINATION ${STATUS32_DIR})
 install(FILES ${STATUS48_DATA} DESTINATION ${STATUS48_DIR})
 install(FILES ${STATUS64_DATA} DESTINATION ${STATUS64_DIR})
-install(FILES ${ICONSVG_RM_DATA} DESTINATION ${ICONAPPS_DIR})
 install(FILES ${ICONSVG_ORG_DATA} DESTINATION ${ICONAPPS_DIR})
 install(FILES ${ICONSVG_ORG_DATA} DESTINATION ${ICONSVG_DIR})
 
-set(REMMINA_BINARY_PATH ${CMAKE_INSTALL_FULL_BINDIR}/remmina)
+set(REMMINA_BINARY_PATH ${CMAKE_INSTALL_FULL_BINDIR}/remotter)
 
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/${REMMINA_APP_ID}.desktop.in
     ${CMAKE_CURRENT_BINARY_DIR}/${REMMINA_APP_ID}.desktop @ONLY)
-configure_file(${CMAKE_CURRENT_SOURCE_DIR}/org.remmina.Remmina-file.desktop.in
-    ${CMAKE_CURRENT_BINARY_DIR}/org.remmina.Remmina-file.desktop @ONLY)
+configure_file(${CMAKE_CURRENT_SOURCE_DIR}/com.digitalku.remotter-file.desktop.in
+    ${CMAKE_CURRENT_BINARY_DIR}/com.digitalku.remotter-file.desktop @ONLY)
 configure_file(${CMAKE_CURRENT_SOURCE_DIR}/remmina-file-wrapper.in
-    ${CMAKE_CURRENT_BINARY_DIR}/remmina-file-wrapper @ONLY)
+    ${CMAKE_CURRENT_BINARY_DIR}/remotter-file-wrapper @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${REMMINA_APP_ID}.desktop
     DESTINATION "${REMMINA_DATADIR}/applications")
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.remmina.Remmina-file.desktop
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/com.digitalku.remotter-file.desktop
     DESTINATION "${REMMINA_DATADIR}/applications")
 install(FILES ${REMMINA_APP_ID}.appdata.xml
     DESTINATION "${REMMINA_DATADIR}/metainfo")
 install(
-    FILES ${CMAKE_CURRENT_BINARY_DIR}/remmina-file-wrapper
+    FILES ${CMAKE_CURRENT_BINARY_DIR}/remotter-file-wrapper
     DESTINATION "${CMAKE_INSTALL_FULL_BINDIR}"
     PERMISSIONS OWNER_EXECUTE OWNER_WRITE OWNER_READ GROUP_EXECUTE GROUP_READ WORLD_READ WORLD_EXECUTE
     )
@@ -123,6 +121,7 @@ if(WITH_MANPAGES)
     install(
         FILES remmina-file-wrapper.1
         DESTINATION ${CMAKE_INSTALL_FULL_MANDIR}/man1
+        RENAME remotter-file-wrapper.1
         )
 endif()
 
@@ -181,7 +180,7 @@ set( SHARED_MIME_INFO_MINIMUM_VERSION "0.30" )
 set( XDG_MIME_INSTALL_DIR "${REMMINA_DATADIR}/mime/packages" )
 find_package( SharedMimeInfo )
 if( SHARED_MIME_INFO_FOUND )
-    install( FILES org.remmina.Remmina-mime.xml DESTINATION ${XDG_MIME_INSTALL_DIR} )
+    install( FILES com.digitalku.remotter-mime.xml DESTINATION ${XDG_MIME_INSTALL_DIR} )
     update_xdg_mimetypes( ${XDG_MIME_INSTALL_DIR} )
 endif()
 if(WITH_ICON_CACHE)

@@ -55,6 +55,7 @@
 #include "remmina_pref.h"
 #include "remmina_utils.h"
 #include "remmina_log.h"
+#include "remmina/types.h"
 #include "remmina/remmina_trace_calls.h"
 
 const gchar *default_resolutions = "640x480,800x600,1024x768,1152x864,1280x960,1400x1050,1920x1080";
@@ -235,10 +236,10 @@ void remmina_pref_init(void)
 	const gchar *colors_filename = "remmina.colors";
 	g_autofree gchar *remmina_colors_file = NULL;
 	GDir *dir;
-	const gchar *legacy = ".remmina";
+	const gchar *legacy = ".remotter";
 	int i;
 
-	remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", NULL);
+	remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, NULL);
 	/* Create the XDG_CONFIG_HOME directory */
 	g_mkdir_with_parents(remmina_dir, 0750);
 
@@ -250,7 +251,7 @@ void remmina_pref_init(void)
 		dir = g_dir_open(remmina_dir, 0, NULL);
 		remmina_pref_path = g_build_path("/", remmina_dir, filename, NULL);
 		user_config_path = g_build_path("/", g_get_user_config_dir(),
-				     "remmina", filename, NULL);
+				     REMOTTER_DIR_NAME, filename, NULL);
 		remmina_pref_file_do_copy(remmina_pref_path, user_config_path);
 		g_dir_close(dir);
 		g_free(remmina_pref_path);
@@ -262,13 +263,13 @@ void remmina_pref_init(void)
 
 	g_free(remmina_dir), remmina_dir = NULL;
 	for (i = 0; dirs[i] != NULL; ++i) {
-		remmina_dir = g_build_path("/", dirs[i], "remmina", NULL);
+		remmina_dir = g_build_path("/", dirs[i], REMOTTER_DIR_NAME, NULL);
 		if (g_file_test(remmina_dir, G_FILE_TEST_IS_DIR)) {
 			dir = g_dir_open(remmina_dir, 0, NULL);
 			while ((filename = g_dir_read_name(dir)) != NULL) {
 				remmina_pref_path = g_build_path("/", remmina_dir, filename, NULL);
 				user_config_path = g_build_path("/", g_get_user_config_dir(),
-							"remmina", filename, NULL);
+							REMOTTER_DIR_NAME, filename, NULL);
 				remmina_pref_file_do_copy(remmina_pref_path, user_config_path);
 				g_free(remmina_pref_path);
 				g_free(user_config_path);
@@ -286,7 +287,7 @@ void remmina_pref_init(void)
 	if (remmina_dir != NULL)
 		g_free(remmina_dir), remmina_dir = NULL;
 	remmina_dir = g_build_path("/", g_get_user_config_dir(),
-				   "remmina", NULL);
+				   REMOTTER_DIR_NAME, NULL);
 
 	remmina_pref_file = g_strdup_printf("%s/remmina.pref", remmina_dir);
 	/* remmina.colors */
@@ -385,6 +386,28 @@ void remmina_pref_init(void)
 		remmina_pref.last_quickconnect_protocol = g_key_file_get_string(gkeyfile, "remmina_pref", "last_quickconnect_protocol", NULL);
 	else
 		remmina_pref.last_quickconnect_protocol = g_strdup("");
+
+	/* Remotter: the quick connect resolution, kept between runs */
+	if (g_key_file_has_key(gkeyfile, "remmina_pref", "quickconnect_resolution_mode", NULL))
+		remmina_pref.quickconnect_resolution_mode = g_key_file_get_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_mode", NULL);
+	else
+		remmina_pref.quickconnect_resolution_mode = RES_USE_INITIAL_WINDOW_SIZE;
+	if (remmina_pref.quickconnect_resolution_mode != RES_USE_CUSTOM &&
+	    remmina_pref.quickconnect_resolution_mode != RES_USE_CLIENT &&
+	    remmina_pref.quickconnect_resolution_mode != RES_USE_INITIAL_WINDOW_SIZE)
+		remmina_pref.quickconnect_resolution_mode = RES_USE_INITIAL_WINDOW_SIZE;
+	if (g_key_file_has_key(gkeyfile, "remmina_pref", "quickconnect_resolution_width", NULL))
+		remmina_pref.quickconnect_resolution_width = g_key_file_get_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_width", NULL);
+	else
+		remmina_pref.quickconnect_resolution_width = 1280;
+	if (g_key_file_has_key(gkeyfile, "remmina_pref", "quickconnect_resolution_height", NULL))
+		remmina_pref.quickconnect_resolution_height = g_key_file_get_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_height", NULL);
+	else
+		remmina_pref.quickconnect_resolution_height = 720;
+	if (remmina_pref.quickconnect_resolution_width < 100 || remmina_pref.quickconnect_resolution_height < 100) {
+		remmina_pref.quickconnect_resolution_width = 1280;
+		remmina_pref.quickconnect_resolution_height = 720;
+	}
 
 	if (g_key_file_has_key(gkeyfile, "remmina_pref", "toolbar_placement", NULL))
 		remmina_pref.toolbar_placement = g_key_file_get_integer(gkeyfile, "remmina_pref", "toolbar_placement", NULL);
@@ -961,6 +984,9 @@ gboolean remmina_pref_save(void)
 	g_key_file_set_integer(gkeyfile, "remmina_pref", "toolbar_placement", remmina_pref.toolbar_placement);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "prevent_snap_welcome_message", remmina_pref.prevent_snap_welcome_message);
 	g_key_file_set_string(gkeyfile, "remmina_pref", "last_quickconnect_protocol", remmina_pref.last_quickconnect_protocol);
+	g_key_file_set_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_mode", remmina_pref.quickconnect_resolution_mode);
+	g_key_file_set_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_width", remmina_pref.quickconnect_resolution_width);
+	g_key_file_set_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_height", remmina_pref.quickconnect_resolution_height);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "fullscreen_on_auto", remmina_pref.fullscreen_on_auto);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "always_show_tab", remmina_pref.always_show_tab);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "always_show_notes", remmina_pref.always_show_notes);
@@ -1273,12 +1299,12 @@ void remmina_pref_set_value(const gchar *key, const gchar *value)
 		if (g_file_set_contents(remmina_pref_file, content, length, NULL)) {
 			g_free(content);
 		} else {
-			REMMINA_WARNING("Cannot save Remmina preferences");
+			REMMINA_WARNING("Cannot save Remotter preferences");
 			REMMINA_WARNING("Key was \"%s\", and value \"%s\"", key, value);
 		}
 		g_key_file_free(gkeyfile);
 	} else {
-		REMMINA_WARNING("Cannot load Remmina preferences file");
+		REMMINA_WARNING("Cannot load Remotter preferences file");
 	}
 }
 

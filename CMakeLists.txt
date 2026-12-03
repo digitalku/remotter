@@ -34,12 +34,17 @@ cmake_minimum_required(VERSION 3.10.0)
 
 cmake_policy(SET CMP0048 NEW)
 
+# Remotter is a fork of Remmina 1.4.41. The CMake project keeps the name
+# Remmina, so that the many REMMINA_* and Remmina_* variables of the build stay
+# as upstream wrote them; REMOTTER_VERSION is what the program reports.
 project(
   Remmina
   VERSION 1.4.41
-  DESCRIPTION "The Gtk Remote Desktop Client"
+  DESCRIPTION "Remote desktop client for checking customers' servers"
   LANGUAGES C CXX
 )
+set(REMOTTER_VERSION "0.1.0")
+set(REMOTTER_BASE_REMMINA_VERSION "${Remmina_VERSION}")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake/macros)
@@ -300,12 +305,16 @@ endif()
 # Versioning
 set(WITH_LIBRARY_VERSIONING "ON")
 
-message(STATUS "Remmina version: ${Remmina_VERSION}")
+message(STATUS "Remotter version: ${REMOTTER_VERSION} (based on Remmina ${Remmina_VERSION})")
 
 if (NOT DEFINED REMMINA_GIT_REVISION)
-  include(GetGitRevisionDescription)
-  git_get_exact_tag(REMMINA_GIT_REVISION --tags --always)
-  if(NOT ${REMMINA_GIT_REVISION} STREQUAL "n/a")
+  # Remotter: the short commit hash, shown in About and --version. A source
+  # copy without .git (the Flatpak build) carries it in .remotter-git-revision,
+  # written by packaging/flatpak/source.sh.
+  if (EXISTS "${CMAKE_SOURCE_DIR}/.remotter-git-revision")
+    file(STRINGS "${CMAKE_SOURCE_DIR}/.remotter-git-revision" REMMINA_GIT_REVISION LIMIT_COUNT 1)
+  else()
+    include(GetGitRevisionDescription)
     git_rev_parse(REMMINA_GIT_REVISION --short)
   endif()
 endif()
@@ -313,7 +322,7 @@ endif()
 message(STATUS "Git Revision: ${REMMINA_GIT_REVISION}")
 
 # REMMINA_APP_ID should follow Gnome Application ID rules
-set(REMMINA_APP_ID "org.remmina.Remmina")
+set(REMMINA_APP_ID "com.digitalku.remotter")
 
 if(NOT REMMINA_DATADIR)
   set(REMMINA_DATADIR "${CMAKE_INSTALL_FULL_DATADIR}")
@@ -322,7 +331,7 @@ if(NOT REMMINA_DATADIR)
   endif()
 endif()
 if(NOT REMMINA_TERM_CS_DIR)
-  set(REMMINA_TERM_CS_DIR "${REMMINA_DATADIR}/remmina/theme")
+  set(REMMINA_TERM_CS_DIR "${REMMINA_DATADIR}/remotter/theme")
 endif()
 if(NOT REMMINA_LOCALEDIR)
   set(REMMINA_LOCALEDIR "${CMAKE_INSTALL_FULL_LOCALEDIR}")
@@ -331,31 +340,31 @@ if(NOT REMMINA_LOCALEDIR)
   endif()
 endif()
 if(NOT REMMINA_PLUGINDIR)
-  set(REMMINA_PLUGINDIR "${CMAKE_INSTALL_FULL_LIBDIR}/remmina/plugins")
+  set(REMMINA_PLUGINDIR "${CMAKE_INSTALL_FULL_LIBDIR}/remotter/plugins")
   if(NOT REMMINA_RUNTIME_PLUGINDIR)
     set(REMMINA_RUNTIME_PLUGINDIR "${REMMINA_PLUGINDIR}")
   endif()
 endif()
 if(NOT REMMINA_UIDIR)
-  set(REMMINA_UIDIR "${REMMINA_DATADIR}/remmina/ui")
+  set(REMMINA_UIDIR "${REMMINA_DATADIR}/remotter/ui")
   if(NOT REMMINA_RUNTIME_UIDIR)
     set(REMMINA_RUNTIME_UIDIR "${REMMINA_UIDIR}")
   endif()
 endif()
 if(NOT REMMINA_THEMEDIR)
-  set(REMMINA_THEMEDIR "${REMMINA_DATADIR}/remmina/theme")
+  set(REMMINA_THEMEDIR "${REMMINA_DATADIR}/remotter/theme")
   if(NOT REMMINA_RUNTIME_THEMEDIR)
     set(REMMINA_RUNTIME_THEMEDIR "${REMMINA_THEMEDIR}")
   endif()
 endif()
 if(NOT REMMINA_RESDIR)
-  set(REMMINA_RESDIR "${REMMINA_DATADIR}/remmina/res")
+  set(REMMINA_RESDIR "${REMMINA_DATADIR}/remotter/res")
   if(NOT REMMINA_RUNTIME_RESDIR)
     set(REMMINA_RUNTIME_RESDIR "${REMMINA_RESDIR}")
   endif()
 endif()
 if(NOT REMMINA_EXTERNAL_TOOLS_DIR)
-  set(REMMINA_EXTERNAL_TOOLS_DIR "${REMMINA_DATADIR}/remmina/external_tools")
+  set(REMMINA_EXTERNAL_TOOLS_DIR "${REMMINA_DATADIR}/remotter/external_tools")
   if(NOT REMMINA_RUNTIME_EXTERNAL_TOOLS_DIR)
     set(REMMINA_RUNTIME_EXTERNAL_TOOLS_DIR "${REMMINA_EXTERNAL_TOOLS_DIR}")
   endif()
@@ -500,7 +509,8 @@ if(WITH_TRACE_CALLS)
   add_definitions(-DWITH_TRACE_CALLS)
 endif()
 
-option(WITH_NEWS "Enable online news check" ON)
+# Remotter: off, nothing is sent to or fetched from remmina.org
+option(WITH_NEWS "Enable online news check" OFF)
 if(WITH_NEWS)
   message(STATUS "Enabling news check connecting to remmina.org")
   add_definitions(-DWITH_NEWS)
@@ -509,7 +519,8 @@ else()
   add_definitions(-DDISABLE_NEWS)
 endif()
 
-option(WITH_STATS "Enable stats" ON)
+# Remotter: off, nothing is sent to or fetched from remmina.org
+option(WITH_STATS "Enable stats" OFF)
 if(WITH_STATS)
   message(STATUS "Enabling stats")
   add_definitions(-DWITH_STATS)
@@ -518,7 +529,8 @@ else()
   add_definitions(-DDISABLE_STATS)
 endif()
 
-option(WITH_TIP "Enable tip of the day" ON)
+# Remotter: off, nothing is sent to or fetched from remmina.org
+option(WITH_TIP "Enable tip of the day" OFF)
 if(WITH_TIP)
   message(STATUS "Enabling tip of the day")
   add_definitions(-DWITH_TIP)
@@ -610,6 +622,4 @@ if(GTK3_FOUND)
   add_subdirectory(plugins/secret)
 endif()
 
-if(WITH_TRANSLATIONS)
-  add_subdirectory(po)
-endif()
+# Remotter is English only: the translations (po/) were removed.

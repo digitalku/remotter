@@ -128,11 +128,11 @@ void remmina_log_start(void)
 		/* Header bar */
 		GtkWidget *header = gtk_header_bar_new ();
 		gtk_header_bar_set_show_close_button (GTK_HEADER_BAR (header), TRUE);
-		gtk_header_bar_set_title (GTK_HEADER_BAR (header), _("Remmina debugging window"));
+		gtk_header_bar_set_title (GTK_HEADER_BAR (header), _("Remotter debugging window"));
 		gtk_header_bar_set_has_subtitle (GTK_HEADER_BAR (header), FALSE);
 		/* Stats */
 		GtkWidget *getstat = gtk_button_new ();
-		gtk_widget_set_tooltip_text (getstat, _("Paste system info in the Remmina debugging window"));
+		gtk_widget_set_tooltip_text (getstat, _("Paste system info in the Remotter debugging window"));
 		GIcon *icon = g_themed_icon_new ("edit-paste-symbolic");
 		GtkWidget *image = gtk_image_new_from_gicon (icon, GTK_ICON_SIZE_BUTTON);
 		g_object_unref (icon);
@@ -156,7 +156,7 @@ void remmina_log_start(void)
 	remmina_log_print(_("This window can help you find connection problems.\n"
 		"You can stop and start the logging at any moment using the On/Off switch.\n"
 		"The stats button (Ctrl+T), can be useful to gather system info you may share when reporting a bug.\n"
-		"There is more info about debugging Remmina on https://gitlab.com/Remmina/Remmina/-/wikis/Usage/Remmina-debugging\n"
+		"There is more info about debugging Remotter on https://gitlab.com/Remmina/Remmina/-/wikis/Usage/Remmina-debugging\n"
 		));
 }
 

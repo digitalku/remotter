@@ -37,7 +37,7 @@
 
 #define G_LOG_USE_STRUCTURED
 #ifndef G_LOG_DOMAIN
-#define G_LOG_DOMAIN    ((gchar*)"remmina")
+#define G_LOG_DOMAIN    ((gchar*)"remotter")
 #endif  /* G_LOG_DOMAIN */
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -296,10 +296,14 @@ static void remmina_on_startup(GApplication *app)
 	RemminaSecretPlugin *secret_plugin;
 
 	remmina_widget_pool_init();
-	remmina_sftp_plugin_register();
+	/* Remotter: RDP, VNC and SSH only, so no SFTP protocol */
 	remmina_ssh_plugin_register();
 	remmina_icon_init();
-	g_set_application_name("Remmina");
+	g_set_application_name("Remotter");
+	/* Remotter: the app icon is also built into the program (GResource, laid
+	 * out like hicolor), so the window, the header and About show it even
+	 * when Remotter runs from a build tree */
+	gtk_icon_theme_add_resource_path(gtk_icon_theme_get_default(), "/com/digitalku/remotter/src/../data/desktop");
 	gtk_window_set_default_icon_name(REMMINA_APP_ID);
 
 	/* Setting the X11 program class (WM_CLASS) is necessary to group
@@ -309,7 +313,8 @@ static void remmina_on_startup(GApplication *app)
 	gtk_icon_theme_append_search_path(gtk_icon_theme_get_default(),
 					  REMMINA_RUNTIME_DATADIR G_DIR_SEPARATOR_S "icons");
 	g_application_hold(app);
-	remmina_info_schedule();
+	/* Remotter: no periodic news/stats handshake with remmina.org */
+	/* remmina_info_schedule(); */
 
 	gchar *log_filename = g_build_filename(g_get_tmp_dir(), LOG_FILE_NAME, NULL);
 	FILE *log_file = fopen(log_filename, "w"); // Flush log file
@@ -324,10 +329,10 @@ static void remmina_on_startup(GApplication *app)
 	remmina_plugin_manager_get_available_plugins();
 	secret_plugin = remmina_plugin_manager_get_secret_plugin();
 	if (!secret_plugin)
-		g_print("Warning: Remmina is running without a secret plugin. Passwords will be saved in a less secure way.\n");
+		g_print("Warning: Remotter is running without a secret plugin. Passwords will be saved in a less secure way.\n");
 	else
 		if (!secret_plugin->is_service_available(secret_plugin))
-			g_print("Warning: Remmina is running with a secrecy plugin, but it cannot connect to a secrecy service.\n");
+			g_print("Warning: Remotter is running with a secrecy plugin, but it cannot connect to a secrecy service.\n");
 
 	remmina_exec_command(REMMINA_COMMAND_AUTOSTART, NULL);
 }
@@ -388,10 +393,10 @@ int main(int argc, char *argv[])
 		 * This link should point to a resource explaining how to get Remmina
 		 * to log more verbose statements.
 		 */
-		g_message(_("Remmina does not log all output statements. "
+		g_message(_("Remotter does not log all output statements. "
 			    "Turn on more verbose output by using "
-			    "\"G_MESSAGES_DEBUG=remmina\" as an environment variable.\n"
-			    "More info available on the Remmina wiki at:\n"
+			    "\"G_MESSAGES_DEBUG=all\" as an environment variable.\n"
+			    "Remmina's debugging guide also applies to Remotter:\n"
 			    "https://gitlab.com/Remmina/Remmina/-/wikis/Usage/Remmina-debugging"
 		));
 	}
@@ -474,11 +479,11 @@ int main(int argc, char *argv[])
 				"\n"
 				"To encrypt a password for use with a URI:\n"
 				"\n"
-				"\tremmina --encrypt-password\n"
+				"\tremotter --encrypt-password\n"
 				"\n"
-				"To update username and password and set a different resolution mode of a Remmina connection profile, use:\n"
+				"To update username and password and set a different resolution mode of a Remotter connection profile, use:\n"
 				"\n"
-				"\techo \"username\\napassword\" | remmina --update-profile /PATH/TO/FOO.remmina --set-option username --set-option resolution_mode=2 --set-option password\n"));
+				"\techo \"username\\napassword\" | remotter --update-profile /PATH/TO/FOO.remmina --set-option username --set-option resolution_mode=2 --set-option password\n"));
 #endif
 
 	g_signal_connect(app, "startup", G_CALLBACK(remmina_on_startup), NULL);

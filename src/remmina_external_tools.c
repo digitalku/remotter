@@ -133,7 +133,7 @@ static gboolean remmina_external_tools_launcher(const gchar* filename, const gch
 	}
 	/* Adds the window title for the terminal window */
 	const char *term_title_key = "remmina_term_title";
-	const char *term_title_val_prefix = "Remmina external tool";
+	const char *term_title_val_prefix = "Remotter external tool";
 	envstrlen = strlen(term_title_key) + strlen(term_title_val_prefix) + strlen(shortname) + 7;
 	env = (char*)malloc(envstrlen);
 	if (env != NULL) {

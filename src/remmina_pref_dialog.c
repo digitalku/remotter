@@ -131,14 +131,18 @@ void remmina_pref_on_button_keystrokes_clicked(GtkWidget *widget, gpointer user_
 	gtk_widget_destroy(GTK_WIDGET(dialog));
 }
 
-static void remmina_prefdiag_on_grab_color_activated(GtkSwitch *widget, gpointer user_data)
+/* Remotter: not static, GtkBuilder finds it by name (upstream had it static,
+ * so the handler named in remmina_preferences.glade was never connected) */
+void remmina_prefdiag_on_grab_color_activated(GtkSwitch *widget, gpointer user_data);
+void remmina_prefdiag_on_grab_color_activated(GtkSwitch *widget, gpointer user_data)
 {
 	TRACE_CALL(__func__);
 	gtk_widget_set_sensitive(GTK_WIDGET(remmina_pref_dialog->entry_grab_color), gtk_switch_get_active(widget));
 }
 
 /* connect to notify::active or toggled (in this case ::toggled */
-static void remmina_prefdiag_on_use_password_activated(GtkSwitch *sw, gpointer user_data)
+void remmina_prefdiag_on_use_password_activated(GtkSwitch *sw, gpointer user_data);
+void remmina_prefdiag_on_use_password_activated(GtkSwitch *sw, gpointer user_data)
 {
 	TRACE_CALL(__func__);
 	if (gtk_switch_get_active(sw)) {
@@ -556,7 +560,7 @@ static void remmina_pref_dialog_init(gboolean load_plugins)
 	gtk_switch_set_active(GTK_SWITCH(remmina_pref_dialog->switch_terminal_bold), remmina_pref.vte_allow_bold_text);
 
 	if (remmina_pref.color_file && remmina_pref.color_file[0] != '\0'){
-		gchar* remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", NULL);
+		gchar* remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, NULL);
 		/* /home/foo/.config/remmina */
 		gchar* destpath = g_strdup_printf("%s/remmina.colors", remmina_dir);
 		GFile* color_file = g_file_new_for_path(destpath);
@@ -725,7 +729,7 @@ void remmina_pref_on_color_scheme_selected(GtkWidget *widget, gpointer user_data
 	sourcepath = gtk_file_chooser_get_filename(remmina_pref_dialog->button_term_cs);
 	source = g_file_new_for_path(sourcepath);
 
-	remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", NULL);
+	remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, NULL);
 	/* /home/foo/.config/remmina */
 	destpath = g_strdup_printf("%s/remmina.colors", remmina_dir);
 	destination = g_file_new_for_path(destpath);
@@ -756,7 +760,7 @@ void remmina_pref_on_color_scheme_removed(GtkWidget *widget, gpointer user_data)
 	gchar *destpath;
 	GFile *destination;
 
-	remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", NULL);
+	remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, NULL);
 	/* /home/foo/.config/remmina */
 	destpath = g_strdup_printf("%s/remmina.colors", remmina_dir);
 	destination = g_file_new_for_path(destpath);
@@ -775,6 +779,18 @@ void remmina_pref_on_color_scheme_removed(GtkWidget *widget, gpointer user_data)
 
 
 /* RemminaPrefDialog instance */
+/* Remotter: the button that replaces the main menu's "Make default" */
+static void remmina_pref_dialog_on_make_default_clicked(GtkButton *button, gpointer data)
+{
+	TRACE_CALL(__func__);
+	if (remmina_main_set_as_default_client()) {
+		gtk_button_set_label(button, _("Remotter is the default"));
+		gtk_widget_set_sensitive(GTK_WIDGET(button), FALSE);
+	} else {
+		gtk_button_set_label(button, _("Could not make Remotter the default (see Debugging)"));
+	}
+}
+
 GtkWidget *remmina_pref_dialog_new(gint default_tab, GtkWindow *parent)
 {
 	TRACE_CALL(__func__);
@@ -784,12 +800,28 @@ GtkWidget *remmina_pref_dialog_new(gint default_tab, GtkWindow *parent)
 	remmina_pref_dialog = g_new0(RemminaPrefDialog, 1);
 	remmina_pref_dialog->priv = g_new0(RemminaPrefDialogPriv, 1);
 
-	remmina_pref_dialog->builder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_preferences.glade");
+	remmina_pref_dialog->builder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_preferences.glade");
 	remmina_pref_dialog->dialog = GTK_WIDGET(gtk_builder_get_object(remmina_pref_dialog->builder, "RemminaPrefDialog"));
 	if (parent)
 		gtk_window_set_transient_for(GTK_WINDOW(remmina_pref_dialog->dialog), parent);
 
 	remmina_pref_dialog->notebook_preferences = GTK_NOTEBOOK(GET_OBJECT("notebook_preferences"));
+
+	/* Remotter: "Make Remotter the default" moved here from the main menu */
+	{
+		GtkGrid *grid = GTK_GRID(GET_OBJECT("grid_options"));
+		GtkWidget *label = gtk_label_new(_("Default application"));
+		GtkWidget *button = gtk_button_new_with_label(_("Make Remotter the default"));
+
+		gtk_widget_set_halign(label, GTK_ALIGN_START);
+		gtk_widget_set_halign(button, GTK_ALIGN_START);
+		gtk_widget_set_tooltip_text(button, _("Open rdp://, vnc:// and ssh:// links and .remmina files with Remotter"));
+		g_signal_connect(button, "clicked", G_CALLBACK(remmina_pref_dialog_on_make_default_clicked), NULL);
+		gtk_grid_attach(grid, label, 0, 16, 1, 1);
+		gtk_grid_attach(grid, button, 1, 16, 2, 1);
+		gtk_widget_show(label);
+		gtk_widget_show(button);
+	}
 
 	remmina_pref_dialog->filechooserbutton_options_datadir_path = GTK_FILE_CHOOSER(GET_OBJECT("filechooserbutton_options_datadir_path"));
 	remmina_pref_dialog->entry_options_file_name = GTK_ENTRY(GET_OBJECT("entry_options_file_name"));
@@ -908,7 +940,7 @@ GtkWidget *remmina_pref_dialog_new(gint default_tab, GtkWindow *parent)
 #if VTE_CHECK_VERSION(0, 38, 0)
 	const gchar *remmina_dir;
 	gchar *destpath;
-	remmina_dir = g_build_path("/", g_get_user_config_dir(), "remmina", NULL);
+	remmina_dir = g_build_path("/", g_get_user_config_dir(), REMOTTER_DIR_NAME, NULL);
 	destpath = g_strdup_printf("%s/remmina.colors", remmina_dir);
 	remmina_pref_dialog->button_term_cs = GTK_FILE_CHOOSER(GET_OBJECT("button_term_cs"));
 	const gchar *fc_tooltip_text = g_strconcat(_("Picking a terminal colouring file replaces the file: "),

@@ -319,15 +319,15 @@ static void remmina_icon_create_autostart_file(void)
 	gkeyfile = g_key_file_new();
 	g_key_file_set_string(gkeyfile, "Desktop Entry", "Version", "1.0");
 	// TRANSLATORS: Applet name as per the Freedesktop Desktop entry specification https://specifications.freedesktop.org/desktop-entry-spec/latest/
-	g_key_file_set_string(gkeyfile, "Desktop Entry", "Name", _("Remmina Applet"));
+	g_key_file_set_string(gkeyfile, "Desktop Entry", "Name", _("Remotter Applet"));
 	// TRANSLATORS: Applet comment/description as per the Freedesktop Desktop entry specification https://specifications.freedesktop.org/desktop-entry-spec/latest/
 	g_key_file_set_string(gkeyfile, "Desktop Entry", "Comment", _("Connect to remote desktops through the applet menu"));
 	g_key_file_set_string(gkeyfile, "Desktop Entry", "Icon", REMMINA_APP_ID);
 	if (getenv("FLATPAK_ID")){
-		g_key_file_set_string(gkeyfile, "Desktop Entry", "Exec", "flatpak run org.remmina.Remmina -i");
+		g_key_file_set_string(gkeyfile, "Desktop Entry", "Exec", "flatpak run com.digitalku.remotter -i");
 	}
 	else{
-		g_key_file_set_string(gkeyfile, "Desktop Entry", "Exec", "remmina -i");
+		g_key_file_set_string(gkeyfile, "Desktop Entry", "Exec", "remotter -i");
 	}
 	g_key_file_set_boolean(gkeyfile, "Desktop Entry", "Terminal", FALSE);
 	g_key_file_set_string(gkeyfile, "Desktop Entry", "Type", "Application");
@@ -380,10 +380,12 @@ void remmina_icon_init(void)
 {
 	TRACE_CALL(__func__);
 
-	gchar remmina_panel[29];
+	/* Remotter: room for "com.digitalku.remotter-status" (29 characters) and
+	 * its terminator; upstream's 29 bytes overflowed by one */
+	gchar remmina_panel[64];
 	gboolean sni_supported;
 
-	g_stpcpy(remmina_panel, "org.remmina.Remmina-status");
+	g_stpcpy(remmina_panel, "com.digitalku.remotter-status");
 
 	/* Print on stdout the availability of appindicators on DBUS */
 	sni_supported = remmina_sysinfo_is_appindicator_available();
@@ -401,7 +403,7 @@ void remmina_icon_init(void)
 		//TRANSLATORS: %s is a placeholder for "StatusNotifier/Appindicator suppor in “DESKTOP NAME”: "
 		REMMINA_INFO(_("%s your desktop does support it"), msg);
 		//TRANSLATORS: %s is a placeholder for "StatusNotifier/Appindicator suppor in “DESKTOP NAME”: "
-		REMMINA_INFO(_("%s and Remmina has built-in (compiled) support for libappindicator."), msg);
+		REMMINA_INFO(_("%s and Remotter has built-in (compiled) support for libappindicator."), msg);
 	} else {
 		//TRANSLATORS: %s is a placeholder for "StatusNotifier/Appindicator suppor in “DESKTOP NAME”: "
 		REMMINA_INFO(_("%s not supported natively by your Desktop Environment. libappindicator will try to fallback to GtkStatusIcon/xembed"), msg);
@@ -421,8 +423,18 @@ void remmina_icon_init(void)
 
 	if (!remmina_icon.icon && !remmina_pref.disable_tray_icon) {
 		remmina_icon.icon = app_indicator_new("remmina-icon", remmina_panel, APP_INDICATOR_CATEGORY_APPLICATION_STATUS);
+		/* Remotter: the tray icon is drawn by the desktop shell, which only
+		 * looks in the icon themes it knows. Give it Remotter's own icon
+		 * folder too, so the icon shows from any install prefix (a build
+		 * tree, ~/.local) instead of a placeholder. */
+		{
+			gchar *icondir = g_build_filename(REMMINA_RUNTIME_DATADIR, "icons", NULL);
+			if (g_file_test(icondir, G_FILE_TEST_IS_DIR))
+				app_indicator_set_icon_theme_path(remmina_icon.icon, icondir);
+			g_free(icondir);
+		}
 		app_indicator_set_status(remmina_icon.icon, APP_INDICATOR_STATUS_ACTIVE);
-		app_indicator_set_title(remmina_icon.icon, "Remmina");
+		app_indicator_set_title(remmina_icon.icon, "Remotter");
 		remmina_icon_populate_menu();
 	} else if (remmina_icon.icon) {
 		app_indicator_set_status(remmina_icon.icon, remmina_pref.disable_tray_icon ?
@@ -444,7 +456,7 @@ void remmina_icon_init(void)
 	}
 #endif
 	if (!remmina_icon.autostart_file && !remmina_pref.disable_tray_icon) {
-		remmina_icon.autostart_file = g_strdup_printf("%s/.config/autostart/remmina-applet.desktop", g_get_home_dir());
+		remmina_icon.autostart_file = g_strdup_printf("%s/.config/autostart/remotter-applet.desktop", g_get_home_dir());
 		remmina_icon_create_autostart_file();
 	}
 	// "connected" property means a visible indicator, otherwise could be hidden. or fall back to GtkStatusIcon
@@ -486,7 +498,7 @@ void remmina_icon_set_autostart(gboolean autostart)
 			g_key_file_set_boolean(gkeyfile, "Desktop Entry", "Hidden", !autostart);
 			/* Refresh it in case translation is updated */
 			// TRANSLATORS: Applet Name as per the Freedesktop Desktop entry specification https://specifications.freedesktop.org/desktop-entry-spec/latest/
-			g_key_file_set_string(gkeyfile, "Desktop Entry", "Name", _("Remmina Applet"));
+			g_key_file_set_string(gkeyfile, "Desktop Entry", "Name", _("Remotter Applet"));
 			// TRANSLATORS: Applet comment/description as per the Freedesktop Desktop entry specification https://specifications.freedesktop.org/desktop-entry-spec/latest/
 			g_key_file_set_string(gkeyfile, "Desktop Entry", "Comment", _("Connect to remote desktops through the applet menu"));
 			remmina_icon_save_autostart_file(gkeyfile);

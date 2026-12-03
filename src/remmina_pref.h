@@ -239,6 +239,10 @@ typedef struct _RemminaPref {
 	gint			toolbar_placement;
 	gboolean		prevent_snap_welcome_message;
 	gchar *			last_quickconnect_protocol;
+	/* Remotter: the resolution chosen under the quick connect bar */
+	gint			quickconnect_resolution_mode;
+	gint			quickconnect_resolution_width;
+	gint			quickconnect_resolution_height;
 
 	/* Crypto */
 	gchar *			secret;

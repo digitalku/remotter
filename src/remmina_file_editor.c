@@ -74,8 +74,8 @@ static const gchar *cmd_tips = N_("<big>"
 				  "• %t is substituted with the SSH server name\n"
 				  "• %u is substituted with the username\n"
 				  "• %U is substituted with the SSH username\n"
-				  "• %p is substituted with Remmina profile name\n"
-				  "• %g is substituted with Remmina profile group name\n"
+				  "• %p is substituted with Remotter profile name\n"
+				  "• %g is substituted with Remotter profile group name\n"
 				  "• %d is substituted with local date and time in ISO 8601 format\n"
 				  "Do not run in background if you want the command to be executed before connecting.\n"
 				  "</big>");
@@ -540,7 +540,7 @@ static GtkWidget *remmina_file_editor_create_password(RemminaFileEditor *gfe, Gt
 		gtk_entry_set_text(GTK_ENTRY(widget), value);
 	/* Password view Toogle*/
 	if (setting_name) {
-		gtk_entry_set_icon_from_icon_name(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, "org.remmina.Remmina-password-reveal-symbolic");
+		gtk_entry_set_icon_from_icon_name(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, "com.digitalku.remotter-password-reveal-symbolic");
 		gtk_entry_set_icon_activatable(GTK_ENTRY(widget), GTK_ENTRY_ICON_SECONDARY, TRUE);
 		g_signal_connect(widget, "icon-press", G_CALLBACK(remmina_main_toggle_password_view), NULL);
 	}
@@ -967,7 +967,7 @@ static void remmina_file_editor_run_import_export_dialog(gpointer user_data, gin
 
 
 	filter = gtk_file_filter_new();
-	gtk_file_filter_set_name(filter, _("Remmina Files"));
+	gtk_file_filter_set_name(filter, _("Remotter Files"));
 	gtk_file_filter_add_pattern(filter, "*.remssh");
 	gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
 	gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), _("ssh_export.remssh"));
@@ -1460,7 +1460,7 @@ static void remmina_file_editor_create_behavior_tab(RemminaFileEditor *gfe)
 	remmina_public_create_group(GTK_GRID(grid), _("Unexpected disconnect"), 14, 1, 2);
 
 	/* Autostart profile option */
-	priv->behavior_disconnect = remmina_file_editor_create_check(gfe, grid, 18, 1, _("Keep window from closing if not disconnected by Remmina"),
+	priv->behavior_disconnect = remmina_file_editor_create_check(gfe, grid, 18, 1, _("Keep window from closing if not disconnected by Remotter"),
 								     remmina_file_get_int(priv->remmina_file, "disconnect-prompt", FALSE), "disconnect-prompt");
 }
 
@@ -2280,7 +2280,9 @@ GtkWidget *remmina_file_editor_new_from_file(RemminaFile *remminafile)
 	priv->name_entry = widget;
 
 	if (!profile_file_exists) {
-		gtk_entry_set_text(GTK_ENTRY(widget), _("Quick Connect"));
+		/* Remotter: a profile made from History arrives named after its server */
+		cs = remmina_file_get_string(remminafile, "name");
+		gtk_entry_set_text(GTK_ENTRY(widget), (cs && *cs) ? cs : _("Quick Connect"));
 #if GTK_CHECK_VERSION(3, 16, 0)
 		gtk_entry_grab_focus_without_selecting(GTK_ENTRY(widget));
 #endif

@@ -47,6 +47,7 @@
 #include "rdp_cliprdr.h"
 #include "rdp_monitor.h"
 #include "rdp_channels.h"
+#include "rdp_errors.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -1316,9 +1317,11 @@ static void remmina_rdp_main_loop(RemminaProtocolWidget *gp)
 		}
 
 		/* Check if a processed event called freerdp_abort_connect() and exit if true */
-		if (WaitForSingleObject(freerdp_abort_event(&rfi->clientContext.context), 0) == WAIT_OBJECT_0)
+		if (WaitForSingleObject(freerdp_abort_event(&rfi->clientContext.context), 0) == WAIT_OBJECT_0) {
 			/* Session disconnected by local user action */
+			rfi->remotter_local_abort = TRUE;
 			break;
+		}
 
 		if (!freerdp_check_event_handles(&rfi->clientContext.context)) {
 			if (rf_auto_reconnect(rfi)) {
@@ -1656,6 +1659,10 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 	gint i;
 
 	gint desktopOrientation, desktopScaleFactor, deviceScaleFactor;
+
+	/* Remotter: FreeRDP log lines from here on belong to this attempt */
+	rfi->remotter_log_mark = remotter_rdp_log_mark();
+	rfi->remotter_local_abort = FALSE;
 
 	channels = rfi->clientContext.context.channels;
 
@@ -2103,11 +2110,16 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_NegotiateSecurityLayer, TRUE);
 	}
 
+	/* Remotter: an empty or missing "tls-seclevel" means OpenSSL security
+	 * level 0, so that Windows 7 and Windows Server 2008 R2, which only offer
+	 * TLS 1.0 and old ciphers, can be reached without editing the profile.
+	 * Upstream Remmina left FreeRDP's default (1) in place. */
 	cs = remmina_plugin_service->file_get_string(remminafile, "tls-seclevel");
-	if (cs && g_strcmp0(cs,"")!=0) {
+	if (cs && g_strcmp0(cs,"")!=0)
 		i = atoi(cs);
-		freerdp_settings_set_uint32(rfi->clientContext.context.settings, FreeRDP_TlsSecLevel, i);
-	}
+	else
+		i = REMOTTER_DEFAULT_TLS_SECLEVEL;
+	freerdp_settings_set_uint32(rfi->clientContext.context.settings, FreeRDP_TlsSecLevel, i);
 
 	if (remmina_plugin_service->file_get_int(remminafile, "smartcard-logon", FALSE)) {
 		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_SmartcardLogon, TRUE);
@@ -2543,6 +2555,10 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 		orphaned = (GET_PLUGIN_DATA(rfi->protocol_widget) == NULL);
 		if (!orphaned) {
 			UINT32 e;
+			/* Remotter: the message is kept here, and set on gp with the
+			 * technical details (rdp_errors.c) once the switch is done */
+			gchar *connect_error = NULL;
+#define RT_SET_CONNECT_ERROR(...) do { g_free(connect_error); connect_error = g_strdup_printf(__VA_ARGS__); } while (0)
 
 			e = freerdp_get_last_error(&rfi->clientContext.context);
 
@@ -2553,7 +2569,7 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 			case FREERDP_ERROR_CONNECT_LOGON_FAILURE:
 #endif
 				if (freerdp_settings_get_bool(rfi->clientContext.context.settings, FreeRDP_SmartcardLogon)) {
-					remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not authenticate using smartcard."));
+					RT_SET_CONNECT_ERROR("%s", _("Could not authenticate using smartcard."));
 				} else {
 					/* Logon failure, will retry with interactive authentication */
 					rfi->attempt_interactive_authentication = TRUE;
@@ -2563,34 +2579,34 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 #ifdef FREERDP_ERROR_CONNECT_ACCOUNT_LOCKED_OUT
 			case FREERDP_ERROR_CONNECT_ACCOUNT_LOCKED_OUT:
 #endif
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nAccount locked out."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nAccount locked out."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 			case STATUS_ACCOUNT_EXPIRED:
 #ifdef FREERDP_ERROR_CONNECT_ACCOUNT_EXPIRED
 			case FREERDP_ERROR_CONNECT_ACCOUNT_EXPIRED:
 #endif
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nAccount expired."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nAccount expired."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 			case STATUS_PASSWORD_EXPIRED:
 #ifdef FREERDP_ERROR_CONNECT_PASSWORD_EXPIRED
 			case FREERDP_ERROR_CONNECT_PASSWORD_EXPIRED:
 #endif
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nPassword expired."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nPassword expired."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 			case STATUS_ACCOUNT_DISABLED:
 #ifdef FREERDP_ERROR_CONNECT_ACCOUNT_DISABLED
 			case FREERDP_ERROR_CONNECT_ACCOUNT_DISABLED:
 #endif
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nAccount disabled."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nAccount disabled."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 #ifdef FREERDP_ERROR_SERVER_INSUFFICIENT_PRIVILEGES
 			/* https://msdn.microsoft.com/en-us/library/ee392247.aspx */
 			case FREERDP_ERROR_SERVER_INSUFFICIENT_PRIVILEGES:
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nInsufficient user privileges."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nInsufficient user privileges."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 #endif
@@ -2598,7 +2614,7 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 #ifdef FREERDP_ERROR_CONNECT_ACCOUNT_RESTRICTION
 			case FREERDP_ERROR_CONNECT_ACCOUNT_RESTRICTION:
 #endif
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nAccount restricted."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nAccount restricted."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 
@@ -2606,23 +2622,23 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 #ifdef FREERDP_ERROR_CONNECT_PASSWORD_MUST_CHANGE
 			case FREERDP_ERROR_CONNECT_PASSWORD_MUST_CHANGE:
 #endif
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not access the RDP server “%s”.\nChange user password before connecting."),
+				RT_SET_CONNECT_ERROR( _("Could not access the RDP server “%s”.\nChange user password before connecting."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 
 			case FREERDP_ERROR_CONNECT_FAILED:
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Failed to connect to the RDP server “%s”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				RT_SET_CONNECT_ERROR( _("Failed to connect to the RDP server “%s”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 			case FREERDP_ERROR_DNS_NAME_NOT_FOUND:
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not find the address for the RDP server “%s”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				RT_SET_CONNECT_ERROR( _("Could not find the address for the RDP server “%s”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 			case FREERDP_ERROR_TLS_CONNECT_FAILED:
-				remmina_plugin_service->protocol_plugin_set_error(gp,
-										  _("Could not connect to the RDP server “%s” via TLS. See the DEBUG traces from a terminal for more information."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				RT_SET_CONNECT_ERROR(
+										  _("Could not connect to the RDP server “%s” via TLS."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 			case FREERDP_ERROR_SECURITY_NEGO_CONNECT_FAILED:
 				// TRANSLATORS: the placeholder may be either an IP/FQDN or a server hostname
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Unable to establish a connection to the RDP server “%s”. Check “Security protocol negotiation”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				RT_SET_CONNECT_ERROR( _("Unable to establish a connection to the RDP server “%s”. Check “Security protocol negotiation”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 #ifdef FREERDP_ERROR_POST_CONNECT_FAILED
 			case FREERDP_ERROR_POST_CONNECT_FAILED:
@@ -2630,25 +2646,25 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 				switch (rfi->postconnect_error) {
 				case REMMINA_POSTCONNECT_ERROR_OK:
 					/* We should never come here */
-					remmina_plugin_service->protocol_plugin_set_error(gp, _("Cannot connect to the RDP server “%s”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+					RT_SET_CONNECT_ERROR( _("Cannot connect to the RDP server “%s”."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 					break;
 				case REMMINA_POSTCONNECT_ERROR_GDI_INIT:
-					remmina_plugin_service->protocol_plugin_set_error(gp, _("Could not start libfreerdp-gdi."));
+					RT_SET_CONNECT_ERROR("%s", _("Could not start libfreerdp-gdi."));
 					break;
 				case REMMINA_POSTCONNECT_ERROR_NO_H264:
-					remmina_plugin_service->protocol_plugin_set_error(gp, _("You requested a H.264 GFX mode for the server “%s”, but your libfreerdp does not support H.264. Please use a non-AVC colour depth setting."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+					RT_SET_CONNECT_ERROR( _("You requested a H.264 GFX mode for the server “%s”, but your libfreerdp does not support H.264. Please use a non-AVC colour depth setting."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 					break;
 				}
 				break;
 #endif
 #ifdef FREERDP_ERROR_SERVER_DENIED_CONNECTION
 			case FREERDP_ERROR_SERVER_DENIED_CONNECTION:
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("The “%s” server refused the connection."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				RT_SET_CONNECT_ERROR( _("The “%s” server refused the connection."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
 #endif
 			case 0x800759DB:
 				// E_PROXY_NAP_ACCESSDENIED https://docs.microsoft.com/en-us/openspecs/windows_protocols/ms-tsgu/84cd92e4-592c-4219-95d8-18021ac654b0
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("The Remote Desktop Gateway “%s” denied the user “%s\\%s” access due to policy."),
+				RT_SET_CONNECT_ERROR( _("The Remote Desktop Gateway “%s” denied the user “%s\\%s” access due to policy."),
 										  freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_GatewayHostname), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_GatewayDomain), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_GatewayUsername));
 				break;
 
@@ -2656,10 +2672,25 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 				rfi->user_cancelled = TRUE;
 				break;
 
+			/* Remotter: FreeRDP 3 gives this when the login prompt (NLA) is
+			 * cancelled; say so instead of a generic "Cannot connect" */
+			case FREERDP_ERROR_CONNECT_CANCELLED:
+				RT_SET_CONNECT_ERROR(_("The login to the RDP server “%s” was cancelled before connecting."),
+						     freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				break;
+
 			default:
 				g_printf("libfreerdp returned code is %08X\n", e);
-				remmina_plugin_service->protocol_plugin_set_error(gp, _("Cannot connect to the “%s” RDP server."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
+				RT_SET_CONNECT_ERROR( _("Cannot connect to the “%s” RDP server."), freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname));
 				break;
+			}
+#undef RT_SET_CONNECT_ERROR
+
+			if (connect_error) {
+				gchar *details = remotter_rdp_error_details(rfi, e);
+				remmina_plugin_service->protocol_plugin_set_error(gp, "%s\n\n%s", connect_error, details);
+				g_free(details);
+				g_free(connect_error);
 			}
 		}
 
@@ -2667,8 +2698,33 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 	}
 
 	if (GET_PLUGIN_DATA(rfi->protocol_widget) == NULL) orphaned = true; else orphaned = false;
-	if (!orphaned && freerdp_get_last_error(&rfi->clientContext.context) == FREERDP_ERROR_SUCCESS && !rfi->user_cancelled)
+	if (!orphaned && freerdp_get_last_error(&rfi->clientContext.context) == FREERDP_ERROR_SUCCESS && !rfi->user_cancelled) {
 		remmina_rdp_main_loop(gp);
+
+		/* Remotter: a session the user did not close, which the server or
+		 * the network ended, gets the same detailed report as a failed
+		 * connection. Logging off, or Disconnect in Windows' start menu,
+		 * is not an error. */
+		if (GET_PLUGIN_DATA(rfi->protocol_widget) != NULL && !rfi->remotter_local_abort &&
+		    !remmina_plugin_service->protocol_plugin_has_error(gp)) {
+			UINT32 errinfo = freerdp_error_info(rfi->clientContext.context.instance);
+			UINT32 e = freerdp_get_last_error(&rfi->clientContext.context);
+			gboolean lasterr_benign = (e == FREERDP_ERROR_SUCCESS || e == FREERDP_ERROR_CONNECT_CANCELLED ||
+						   (((e >> 16) & 0xFFFF) == FREERDP_ERROR_ERRINFO_CLASS &&
+						    remotter_rdp_errinfo_is_benign(e & 0xFFFF)));
+			if (!remotter_rdp_errinfo_is_benign(errinfo) ||
+			    (errinfo == ERRINFO_SUCCESS && !lasterr_benign)) {
+				const char *reason = (errinfo != ERRINFO_SUCCESS) ? freerdp_get_error_info_string(errinfo)
+									    : freerdp_get_last_error_string(e);
+				gchar *details = remotter_rdp_error_details(rfi, e);
+				remmina_plugin_service->protocol_plugin_set_error(gp,
+					_("The RDP session with “%s” ended unexpectedly: %s\n\n%s"),
+					freerdp_settings_get_string(rfi->clientContext.context.settings, FreeRDP_ServerHostname),
+					reason ? reason : "", details);
+				g_free(details);
+			}
+		}
+	}
 
 	return TRUE;
 }
@@ -2871,7 +2927,10 @@ static gboolean remmina_rdp_close_connection(RemminaProtocolWidget *gp)
 	rfContext *rfi = GET_PLUGIN_DATA(gp);
 
 	if (!remmina_plugin_service->is_main_thread())
-		g_warning("WARNING: %s called on a subthread, which may not work or crash Remmina.", __func__);
+		g_warning("WARNING: %s called on a subthread, which may not work or crash Remotter.", __func__);
+
+	if (rfi)
+		rfi->remotter_local_abort = TRUE;
 
 	if (rfi && !rfi->connected) {
 		/* libfreerdp is attempting to connect, we cannot interrupt our main thread
@@ -2925,7 +2984,7 @@ static void remmina_rdp_call_feature(RemminaProtocolWidget *gp, const RemminaPro
 			rfi->scale = remmina_plugin_service->remmina_protocol_widget_get_current_scale_mode(gp);
 			remmina_rdp_event_update_scale(gp);
 		} else {
-			REMMINA_PLUGIN_DEBUG("Remmina RDP plugin warning: Null value for rfi by REMMINA_RDP_FEATURE_SCALE");
+			REMMINA_PLUGIN_DEBUG("Remotter RDP plugin warning: Null value for rfi by REMMINA_RDP_FEATURE_SCALE");
 		}
 		break;
 
@@ -2941,7 +3000,7 @@ static void remmina_rdp_call_feature(RemminaProtocolWidget *gp, const RemminaPro
 				freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_ForceMultimon, TRUE);
 			}				
 		} else {
-			REMMINA_PLUGIN_DEBUG("Remmina RDP plugin warning: Null value for rfi by REMMINA_RDP_FEATURE_MULTIMON");
+			REMMINA_PLUGIN_DEBUG("Remotter RDP plugin warning: Null value for rfi by REMMINA_RDP_FEATURE_MULTIMON");
 		}
 		break;
 
@@ -2954,7 +3013,7 @@ static void remmina_rdp_call_feature(RemminaProtocolWidget *gp, const RemminaPro
 						   remmina_plugin_service->protocol_plugin_get_width(gp),
 						   remmina_plugin_service->protocol_plugin_get_height(gp));
 		else
-			REMMINA_PLUGIN_DEBUG("Remmina RDP plugin warning: Null value for rfi by REMMINA_RDP_FEATURE_TOOL_REFRESH");
+			REMMINA_PLUGIN_DEBUG("Remotter RDP plugin warning: Null value for rfi by REMMINA_RDP_FEATURE_TOOL_REFRESH");
 		break;
 
 	case REMMINA_RDP_FEATURE_TOOL_SENDCTRLALTDEL:
@@ -3136,7 +3195,7 @@ static gpointer gwtransp_list[] =
 
 static gpointer tls_seclevel[] =
 {
-	"",  N_("Default"),
+	"",  N_("Default (0 — Windows 7 compatible)"),
 	"0", N_("0 — Windows 7 compatible"),
 	"1", N_("1"),
 	"2", N_("2"),
@@ -3360,8 +3419,8 @@ static RemminaProtocolPlugin remmina_rdp =
 	N_("RDP - Remote Desktop Protocol"),            // Description
 	GETTEXT_PACKAGE,                                // Translation domain
 	remmina_plugin_rdp_version,                     // Version number
-	"org.remmina.Remmina-rdp-symbolic",             // Icon for normal connection
-	"org.remmina.Remmina-rdp-ssh-symbolic",         // Icon for SSH connection
+	"com.digitalku.remotter-rdp-symbolic",             // Icon for normal connection
+	"com.digitalku.remotter-rdp-ssh-symbolic",         // Icon for SSH connection
 	remmina_rdp_basic_settings,                     // Array for basic settings
 	remmina_rdp_advanced_settings,                  // Array for advanced settings
 	REMMINA_PROTOCOL_SSH_SETTING_TUNNEL,            // SSH settings type
@@ -3447,6 +3506,9 @@ G_MODULE_EXPORT gboolean remmina_plugin_entry(RemminaPluginService *service)
 
 	bindtextdomain(GETTEXT_PACKAGE, REMMINA_RUNTIME_LOCALEDIR);
 	bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
+
+	/* Remotter: keep FreeRDP's log for the error reports */
+	remotter_rdp_log_capture_install();
 
 	if (!service->register_plugin((RemminaPlugin *)&remmina_rdp))
 		return FALSE;

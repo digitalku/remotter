@@ -55,6 +55,8 @@ set(REMMINA_PLUGIN_RDP_SRCS
     rdp_monitor.h
     rdp_channels.c
     rdp_channels.h
+    rdp_errors.c
+    rdp_errors.h
     )
 
 add_definitions(-DFREERDP_REQUIRED_MAJOR=${FREERDP_REQUIRED_MAJOR})
@@ -79,8 +81,8 @@ endif()
 install(TARGETS remmina-plugin-rdp DESTINATION ${REMMINA_PLUGINDIR})
 
 install(FILES
-    scalable/emblems/org.remmina.Remmina-rdp-ssh-symbolic.svg
-    scalable/emblems/org.remmina.Remmina-rdp-symbolic.svg
+    scalable/emblems/com.digitalku.remotter-rdp-ssh-symbolic.svg
+    scalable/emblems/com.digitalku.remotter-rdp-symbolic.svg
     DESTINATION ${APPICONSCALE_EMBLEMS_DIR})
 
 if(WITH_ICON_CACHE)

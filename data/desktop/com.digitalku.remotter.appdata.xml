@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Remotter is a fork of Remmina 1.4.41.
+  Remmina: Copyright (C) 2009-2014 Vic Lee; 2014-2023 Antenore Gatta,
+  Fabio Castelli (Muflone), Giovanni Panozzo, Hiroyuki Tanaka and others.
+-->
+<component type="desktop-application">
+  <id>com.digitalku.remotter</id>
+  <name>Remotter</name>
+  <summary>Connect to customers' servers, with full error reports</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0+</project_license>
+  <developer id="com.digitalku">
+    <name>Digitalku</name>
+  </developer>
+  <description>
+    <p>
+      Remotter is a remote desktop client for checking customers' servers. It is
+      a fork of Remmina that connects over RDP, VNC and SSH.
+    </p>
+    <ul>
+      <li>Windows 7 and Windows Server 2008 R2 connect out of the box: TLS
+        security level 0 is the default for RDP</li>
+      <li>When a connection fails or drops, the whole report is shown: FreeRDP's
+        error codes, what the server said, the security settings, the FreeRDP
+        log and what to check next, ready to copy</li>
+      <li>A resolution setting under Quick Connect, remembered between runs</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.digitalku.remotter.desktop</launchable>
+  <provides>
+    <binary>remotter</binary>
+    <mediatype>application/x-remmina</mediatype>
+  </provides>
+  <url type="homepage">https://github.com/digitalku/remotter</url>
+  <url type="bugtracker">https://github.com/digitalku/remotter/issues</url>
+  <url type="vcs-browser">https://github.com/digitalku/remotter</url>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-03">
+      <description>
+        <p>First release, from Remmina 1.4.41: TLS security level 0 by default,
+          full connection error reports, and a remembered Quick Connect resolution.</p>
+      </description>
+    </release>
+  </releases>
+  <translation type="gettext">remotter</translation>
+</component>

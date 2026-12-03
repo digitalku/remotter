@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- 
 
-Remmina - The GTK Remmina Remote Desktop Client
+Remotter - The GTK Remotter Remote Desktop Client
 Copyright © 2023-2024 Hiroyuki Tanaka, Sunil Bhat
 
 This program is free software; you can redistribute it and/or
@@ -22,7 +22,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 <interface>
   <requires lib="gtk+" version="3.20"/>
   <!-- interface-license-type gplv2 -->
-  <!-- interface-name Remmina news widget -->
+  <!-- interface-name Remotter news widget -->
   <!-- interface-description A widget that show the release notes and some quick settings -->
   <!-- interface-copyright Antenore Gatta and Giovanni Panozzo -->
   <!-- interface-authors Antenore Gatta and Giovanni Panozzo -->
@@ -90,7 +90,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                         <property name="label" translatable="yes">&lt;big&gt;&lt;b&gt;The news failed to load&lt;/b&gt;&lt;/big&gt;
 
 &lt;span&gt;
-&lt;a href="https://gitlab.com/Remmina/Remmina/-/tags/" title="Remmina release notes"&gt;&lt;i&gt;Visit the website to read the release notes&lt;/i&gt;&lt;/a&gt;.
+&lt;a href="https://gitlab.com/Remmina/Remmina/-/tags/" title="Remotter release notes"&gt;&lt;i&gt;Visit the website to read the release notes&lt;/i&gt;&lt;/a&gt;.
 &lt;/span&gt;</property>
                         <property name="use-markup">True</property>
                         <property name="wrap">True</property>

@@ -75,6 +75,12 @@ list(
   "remmina_masterthread_exec.h"
   "remmina_message_panel.c"
   "remmina_message_panel.h"
+  "remotter_error_report.c"
+  "remotter_error_report.h"
+  "remotter_history.c"
+  "remotter_history.h"
+  "remotter_default_user.c"
+  "remotter_default_user.h"
   "remmina_plugin_manager.c"
   "remmina_plugin_manager.h"
   "remmina_plugin_native.c"
@@ -143,7 +149,19 @@ set(RESOURCE_LIST
     ${CMAKE_CURRENT_SOURCE_DIR}/../data/ui/remmina_snap_info_dialog.glade
     ${CMAKE_CURRENT_SOURCE_DIR}/../data/ui/remmina_spinner.glade
     ${CMAKE_CURRENT_SOURCE_DIR}/../data/ui/remmina_string_list.glade
-    ${CMAKE_CURRENT_SOURCE_DIR}/../data/ui/remmina_unlock.glade)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/ui/remmina_unlock.glade
+    # Remotter: the app icon inside the program, found through the icon
+    # theme even when Remotter is not installed (remmina.c)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/16x16/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/22x22/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/24x24/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/32x32/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/48x48/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/64x64/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/128x128/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/256x256/apps/com.digitalku.remotter.png
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/scalable/apps/com.digitalku.remotter.svg
+    ${CMAKE_CURRENT_SOURCE_DIR}/../data/desktop/scalable/apps/com.digitalku.remotter-symbolic.svg)
 message(DEBUG "Source list set to: " ${REMMINA_SRCS})
 
 compile_gresources(
@@ -152,7 +170,7 @@ compile_gresources(
   TYPE
   EMBED_C
   PREFIX
-  /org/remmina/Remmina/src
+  /com/digitalku/remotter/src
   SOURCE_DIR
   ${CMAKE_CURRENT_SOURCE_DIR}
   RESOURCES
@@ -160,6 +178,8 @@ compile_gresources(
 
 add_custom_target(resource DEPENDS ${RESOURCE_FILE})
 add_executable(remmina ${REMMINA_SRCS} ${RESOURCE_FILE})
+# Remotter: the target keeps upstream's name, the program is "remotter"
+set_target_properties(remmina PROPERTIES OUTPUT_NAME remotter)
 add_dependencies(remmina resource)
 target_link_libraries(remmina ${GTK_LIBRARIES} -rdynamic)
 
@@ -171,7 +191,7 @@ if(WITH_PYTHONLIBS)
 endif()
 
 if(WITH_MANPAGES)
-  install(FILES remmina.1 DESTINATION ${CMAKE_INSTALL_FULL_MANDIR}/man1)
+  install(FILES remmina.1 DESTINATION ${CMAKE_INSTALL_FULL_MANDIR}/man1 RENAME remotter.1)
 endif()
 
 target_link_libraries(remmina ${CMAKE_THREAD_LIBS_INIT})
@@ -275,8 +295,8 @@ add_subdirectory(external_tools)
 install(TARGETS remmina DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(
   DIRECTORY include/remmina/
-  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/remmina
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/remotter
   FILES_MATCHING
   PATTERN "*.h")
 
-add_definitions(-DG_LOG_DOMAIN="remmina")
+add_definitions(-DG_LOG_DOMAIN="remotter")

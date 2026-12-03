@@ -114,7 +114,7 @@ gboolean remmina_passwd(GtkWindow *parent, gchar **unlock_password)
 	remmina_passwd_dialog = g_new0(RemminaPasswdDialog, 1);
 	gboolean rc = FALSE;
 
-	remmina_passwd_dialog->builder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_passwd.glade");
+	remmina_passwd_dialog->builder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_passwd.glade");
 	remmina_passwd_dialog->dialog = GTK_DIALOG(GET_OBJ("RemminaPasswdDialog"));
 	if (parent)
 		gtk_window_set_transient_for(GTK_WINDOW(remmina_passwd_dialog->dialog), parent);

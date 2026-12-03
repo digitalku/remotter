@@ -39,15 +39,15 @@
 #define __PLUGIN_CONFIG_H
 
 #define VNC_PLUGIN_NAME        "VNC"
-#define VNC_PLUGIN_DESCRIPTION N_("Remmina VNC Plugin")
+#define VNC_PLUGIN_DESCRIPTION N_("Remotter VNC Plugin")
 #define VNC_PLUGIN_VERSION     VERSION
-#define VNC_PLUGIN_APPICON     "org.remmina.Remmina-vnc-symbolic"
-#define VNC_PLUGIN_SSH_APPICON     "org.remmina.Remmina-vnc-ssh-symbolic"
+#define VNC_PLUGIN_APPICON     "com.digitalku.remotter-vnc-symbolic"
+#define VNC_PLUGIN_SSH_APPICON     "com.digitalku.remotter-vnc-ssh-symbolic"
 #define VNCI_PLUGIN_NAME        "VNCI"
-#define VNCI_PLUGIN_DESCRIPTION N_("Remmina VNC listener Plugin")
+#define VNCI_PLUGIN_DESCRIPTION N_("Remotter VNC listener Plugin")
 #define VNCI_PLUGIN_VERSION     VERSION
-#define VNCI_PLUGIN_APPICON     "org.remmina.Remmina-vnc-symbolic"
-#define VNCI_PLUGIN_SSH_APPICON     "org.remmina.Remmina-vnc-ssh-symbolic"
+#define VNCI_PLUGIN_APPICON     "com.digitalku.remotter-vnc-symbolic"
+#define VNCI_PLUGIN_SSH_APPICON     "com.digitalku.remotter-vnc-ssh-symbolic"
 #endif
 
 #define REMMINA_PLUGIN_INFO(fmt, ...) \

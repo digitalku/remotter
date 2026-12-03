@@ -48,8 +48,8 @@ target_link_libraries(remmina-plugin-vnc ${REMMINA_COMMON_LIBRARIES} ${LIBVNCSER
 install(TARGETS remmina-plugin-vnc DESTINATION ${REMMINA_PLUGINDIR})
 
 install(FILES
-    scalable/emblems/org.remmina.Remmina-vnc-ssh-symbolic.svg
-    scalable/emblems/org.remmina.Remmina-vnc-symbolic.svg
+    scalable/emblems/com.digitalku.remotter-vnc-ssh-symbolic.svg
+    scalable/emblems/com.digitalku.remotter-vnc-symbolic.svg
     DESTINATION ${APPICONSCALE_EMBLEMS_DIR})
 
 if(WITH_ICON_CACHE)

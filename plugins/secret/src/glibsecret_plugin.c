@@ -47,7 +47,7 @@ static RemminaPluginService *remmina_plugin_service = NULL;
 
 
 static SecretSchema remmina_file_secret_schema =
-{ "org.remmina.Password", SECRET_SCHEMA_NONE,
+{ "com.digitalku.remotter.Password", SECRET_SCHEMA_NONE,
   {
 	  { "filename",	  SECRET_SCHEMA_ATTRIBUTE_STRING },
 	  { "key",	  SECRET_SCHEMA_ATTRIBUTE_STRING },
@@ -105,7 +105,7 @@ static void remmina_plugin_glibsecret_store_password(RemminaSecretPlugin* plugin
 	gchar *s;
 
 	path = remmina_plugin_service->file_get_path(remminafile);
-	s = g_strdup_printf("Remmina: %s - %s", remmina_plugin_service->file_get_string(remminafile, "name"), key);
+	s = g_strdup_printf("Remotter: %s - %s", remmina_plugin_service->file_get_string(remminafile, "name"), key);
 	secret_password_store_sync(&remmina_file_secret_schema, SECRET_COLLECTION_DEFAULT, s, password,
 		NULL, &r, "filename", path, "key", key, NULL);
 	g_free(s);

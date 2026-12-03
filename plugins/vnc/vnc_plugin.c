@@ -2099,10 +2099,10 @@ static gchar repeater_tooltip[] =
 
 static gchar vnciport_tooltip[] =
 	N_("Listening for remote VNC connection:\n"
-	   "  • The “Listen on port” field is the port Remmina will listen to,\n"
+	   "  • The “Listen on port” field is the port Remotter will listen to,\n"
 	   "    e.g. 8888\n"
 	   "  • From the remote VNC server, you will connect to\n"
-	   "    Remmina, e.g. with x11vnc:\n"
+	   "    Remotter, e.g. with x11vnc:\n"
 	   "    x11vnc -display :0 -connect 192.168.1.36:8888");
 
 static gchar aspect_ratio_tooltip[] =
@@ -2275,8 +2275,8 @@ gboolean remmina_plugin_entry(RemminaPluginService *service)
 	if (!service->register_plugin((RemminaPlugin *)&remmina_plugin_vnc))
 		return FALSE;
 
-	if (!service->register_plugin((RemminaPlugin *)&remmina_plugin_vnci))
-		return FALSE;
+	/* Remotter: no "VNC - incoming connection" (listener) protocol */
+	(void)&remmina_plugin_vnci;
 
 	return TRUE;
 }

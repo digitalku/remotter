@@ -751,7 +751,7 @@ gboolean remmina_protocol_widget_plugin_screenshot(RemminaProtocolWidget *gp, Re
 {
 	TRACE_CALL(__func__);
 	if (!gp->priv->plugin->get_plugin_screenshot) {
-		REMMINA_DEBUG("plugin screenshot function is not implemented, using core Remmina functionality");
+		REMMINA_DEBUG("plugin screenshot function is not implemented, using core Remotter functionality");
 		return FALSE;
 	}
 
@@ -948,7 +948,7 @@ void remmina_protocol_widget_mpdestroy(RemminaConnectionObject *cnnobj, RemminaM
 #ifdef HAVE_LIBSSH
 static void cancel_init_tunnel_cb(void *cbdata, int btn)
 {
-	printf("Remmina: Cancelling an opening tunnel is not implemented\n");
+	printf("Remotter: Cancelling an opening tunnel is not implemented\n");
 }
 
 static RemminaSSHTunnel *remmina_protocol_widget_init_tunnel(RemminaProtocolWidget *gp)
@@ -1057,7 +1057,7 @@ BREAK:
 #ifdef HAVE_LIBSSH
 static void cancel_start_direct_tunnel_cb(void *cbdata, int btn)
 {
-	printf("Remmina: Cancelling start_direct_tunnel is not implemented\n");
+	printf("Remotter: Cancelling start_direct_tunnel is not implemented\n");
 }
 
 static gboolean remmina_protocol_widget_tunnel_destroy(RemminaSSHTunnel *tunnel, gpointer data)
@@ -1231,7 +1231,7 @@ gchar *remmina_protocol_widget_start_direct_tunnel(RemminaProtocolWidget *gp, gi
 #ifdef HAVE_LIBSSH
 static void cancel_start_reverse_tunnel_cb(void *cbdata, int btn)
 {
-	printf("Remmina: Cancelling start_reverse_tunnel is not implemented\n");
+	printf("Remotter: Cancelling start_reverse_tunnel is not implemented\n");
 }
 #endif
 
@@ -1371,7 +1371,7 @@ static gboolean remmina_protocol_widget_xport_tunnel_disconnect_callback(Remmina
 #ifdef HAVE_LIBSSH
 static void cancel_connect_xport_cb(void *cbdata, int btn)
 {
-	printf("Remmina: Cancelling an XPort connection is not implemented\n");
+	printf("Remotter: Cancelling an XPort connection is not implemented\n");
 }
 #endif
 gboolean remmina_protocol_widget_start_xport_tunnel(RemminaProtocolWidget *gp, RemminaXPortTunnelInitFunc init_func)
@@ -2088,13 +2088,13 @@ void remmina_protocol_widget_panel_show_retry(RemminaProtocolWidget *gp)
 void remmina_protocol_widget_panel_show(RemminaProtocolWidget *gp)
 {
 	TRACE_CALL(__func__);
-	printf("Remmina: The %s function is not implemented, and is left here only for plugin API compatibility.\n", __func__);
+	printf("Remotter: The %s function is not implemented, and is left here only for plugin API compatibility.\n", __func__);
 }
 
 void remmina_protocol_widget_panel_hide(RemminaProtocolWidget *gp)
 {
 	TRACE_CALL(__func__);
-	printf("Remmina: The %s function is not implemented, and is left here only for plugin API compatibility.\n", __func__);
+	printf("Remotter: The %s function is not implemented, and is left here only for plugin API compatibility.\n", __func__);
 }
 
 static void remmina_protocol_widget_chat_on_destroy(RemminaProtocolWidget *gp)
@@ -2267,7 +2267,7 @@ void remmina_protocol_widget_update_remote_resolution(RemminaProtocolWidget *gp)
 		w = al.width - al.width % 4;
 		h = al.height - al.height % 4;
 		if (w < 10) {
-			printf("Remmina warning: %s RemminaProtocolWidget w=%d h=%d are too small, adjusting to 640x480\n", __func__, w, h);
+			printf("Remotter warning: %s RemminaProtocolWidget w=%d h=%d are too small, adjusting to 640x480\n", __func__, w, h);
 			w = 640;
 			h = 480;
 		}

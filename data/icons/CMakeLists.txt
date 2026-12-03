@@ -36,37 +36,37 @@ set(APPICONSCALE_ACTIONS_DIR "${REMMINA_DATADIR}/icons/hicolor/scalable/actions"
 set(APPICONSCALE_EMBLEMS_DIR "${REMMINA_DATADIR}/icons/hicolor/scalable/emblems")
 
 set(APPICONSCALE_ACTIONS_DATA
-    scalable/actions/org.remmina.Remmina-camera-photo-symbolic.svg
-    scalable/actions/org.remmina.Remmina-connect-symbolic.svg
-    scalable/actions/org.remmina.Remmina-disconnect-symbolic.svg
-    scalable/actions/org.remmina.Remmina-document-save-symbolic.svg
-    scalable/actions/org.remmina.Remmina-document-send-symbolic.svg
-    scalable/actions/org.remmina.Remmina-duplicate-symbolic.svg
-    scalable/actions/org.remmina.Remmina-dynres-symbolic.svg
-    scalable/actions/org.remmina.Remmina-fit-window-symbolic.svg
-    scalable/actions/org.remmina.Remmina-fullscreen-symbolic.svg
-    scalable/actions/org.remmina.Remmina-multi-monitor-symbolic.svg
-    scalable/actions/org.remmina.Remmina-go-bottom-symbolic.svg
-    scalable/actions/org.remmina.Remmina-keyboard-symbolic.svg
-    scalable/actions/org.remmina.Remmina-pan-down-symbolic.svg
-    scalable/actions/org.remmina.Remmina-pan-up-symbolic.svg
-    scalable/actions/org.remmina.Remmina-pin-down-symbolic.svg
-    scalable/actions/org.remmina.Remmina-pin-up-symbolic.svg
-    scalable/actions/org.remmina.Remmina-preferences-system-symbolic.svg
-    scalable/actions/org.remmina.Remmina-reconnect-symbolic.svg
-    scalable/actions/org.remmina.Remmina-scale-symbolic.svg
-    scalable/actions/org.remmina.Remmina-switch-page-symbolic.svg
-    scalable/actions/org.remmina.Remmina-system-run-symbolic.svg
-    scalable/actions/org.remmina.Remmina-password-reveal-symbolic.svg
-    scalable/actions/org.remmina.Remmina-password-conceal-symbolic.svg
+    scalable/actions/com.digitalku.remotter-camera-photo-symbolic.svg
+    scalable/actions/com.digitalku.remotter-connect-symbolic.svg
+    scalable/actions/com.digitalku.remotter-disconnect-symbolic.svg
+    scalable/actions/com.digitalku.remotter-document-save-symbolic.svg
+    scalable/actions/com.digitalku.remotter-document-send-symbolic.svg
+    scalable/actions/com.digitalku.remotter-duplicate-symbolic.svg
+    scalable/actions/com.digitalku.remotter-dynres-symbolic.svg
+    scalable/actions/com.digitalku.remotter-fit-window-symbolic.svg
+    scalable/actions/com.digitalku.remotter-fullscreen-symbolic.svg
+    scalable/actions/com.digitalku.remotter-multi-monitor-symbolic.svg
+    scalable/actions/com.digitalku.remotter-go-bottom-symbolic.svg
+    scalable/actions/com.digitalku.remotter-keyboard-symbolic.svg
+    scalable/actions/com.digitalku.remotter-pan-down-symbolic.svg
+    scalable/actions/com.digitalku.remotter-pan-up-symbolic.svg
+    scalable/actions/com.digitalku.remotter-pin-down-symbolic.svg
+    scalable/actions/com.digitalku.remotter-pin-up-symbolic.svg
+    scalable/actions/com.digitalku.remotter-preferences-system-symbolic.svg
+    scalable/actions/com.digitalku.remotter-reconnect-symbolic.svg
+    scalable/actions/com.digitalku.remotter-scale-symbolic.svg
+    scalable/actions/com.digitalku.remotter-switch-page-symbolic.svg
+    scalable/actions/com.digitalku.remotter-system-run-symbolic.svg
+    scalable/actions/com.digitalku.remotter-password-reveal-symbolic.svg
+    scalable/actions/com.digitalku.remotter-password-conceal-symbolic.svg
     )
 
 set(APPICONSCALE_EMBLEMS_DATA
-    scalable/emblems/org.remmina.Remmina-sftp-symbolic.svg
-    scalable/emblems/org.remmina.Remmina-ssh-symbolic.svg
-    scalable/emblems/org.remmina.Remmina-status-red.svg
-    scalable/emblems/org.remmina.Remmina-status-grey.svg
-    scalable/emblems/org.remmina.Remmina-status-green.svg
+    scalable/emblems/com.digitalku.remotter-sftp-symbolic.svg
+    scalable/emblems/com.digitalku.remotter-ssh-symbolic.svg
+    scalable/emblems/com.digitalku.remotter-status-red.svg
+    scalable/emblems/com.digitalku.remotter-status-grey.svg
+    scalable/emblems/com.digitalku.remotter-status-green.svg
     )
 
 install(FILES ${APPICONSCALE_ACTIONS_DATA} DESTINATION ${APPICONSCALE_ACTIONS_DIR})

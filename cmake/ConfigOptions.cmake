@@ -30,4 +30,4 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "sparc")
 	set(TARGET_ARCH "sparc")
 endif()
 
-option(WITH_TRANSLATIONS "Generate translations." ON)
+option(WITH_TRANSLATIONS "Generate translations (none left in Remotter)." OFF)

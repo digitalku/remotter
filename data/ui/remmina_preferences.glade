@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Generated with glade 3.40.0
 
-Remmina - The GTK Remmina Remote Desktop Client
+Remotter - The GTK Remotter Remote Desktop Client
 Copyright © 2014-2022 Antenore Gatta, Giovanni Panozzo
 Copyright © 2022-2023 Antenore Gatta, Giovanni Panozzo, Hiroyuki Tanaka
 Copyright © 2023-2024 Hiroyuki Tanaka, Sunil Bhat
@@ -28,7 +28,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
     <property name="window-position">center-on-parent</property>
     <property name="default-width">800</property>
     <property name="default-height">600</property>
-    <property name="icon-name">org.remmina.Remmina</property>
+    <property name="icon-name">com.digitalku.remotter</property>
     <property name="gravity">center</property>
     <signal name="destroy" handler="remmina_pref_on_dialog_destroy" swapped="no"/>
     <child>
@@ -230,7 +230,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       <object class="GtkFileChooserButton" id="filechooserbutton_options_screenshots_path">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Choose a folder to save screenshots from Remmina in.</property>
+                        <property name="tooltip-text" translatable="yes">Choose a folder to save screenshots from Remotter in.</property>
                         <property name="margin-start">6</property>
                         <property name="margin-end">18</property>
                         <property name="action">select-folder</property>
@@ -302,7 +302,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                         <property name="margin-start">18</property>
                         <property name="margin-end">6</property>
                         <property name="margin-top">18</property>
-                        <property name="label" translatable="yes" comments="The folder where profiles are saved">Remmina data folder</property>
+                        <property name="label" translatable="yes" comments="The folder where profiles are saved">Remotter data folder</property>
                         <property name="justify">right</property>
                       </object>
                       <packing>
@@ -314,7 +314,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       <object class="GtkFileChooserButton" id="filechooserbutton_options_datadir_path">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Choose a folder to save connection profiles from Remmina in.</property>
+                        <property name="tooltip-text" translatable="yes">Choose a folder to save connection profiles from Remotter in.</property>
                         <property name="margin-start">6</property>
                         <property name="margin-end">18</property>
                         <property name="margin-top">18</property>
@@ -362,7 +362,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       <object class="GtkLabel" id="label_options_file_name">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Set a custom filename for your Remmina connection profiles, using a formatting string.</property>
+                        <property name="tooltip-text" translatable="yes">Set a custom filename for your Remotter connection profiles, using a formatting string.</property>
                         <property name="halign">start</property>
                         <property name="margin-start">18</property>
                         <property name="margin-end">6</property>
@@ -378,7 +378,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       <object class="GtkEntry" id="entry_options_file_name">
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
-                        <property name="tooltip-text" translatable="yes" comments="Placeholders used to name a Remmina connection profile">%G Name of group (slashes \/ are converted to dashes -)
+                        <property name="tooltip-text" translatable="yes" comments="Placeholders used to name a Remotter connection profile">%G Name of group (slashes \/ are converted to dashes -)
 %P Protocol name
 %N Connection name
 %h Hostname/IP </property>
@@ -526,7 +526,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                         <property name="margin-right">6</property>
                         <property name="margin-start">18</property>
                         <property name="margin-end">6</property>
-                        <property name="label" translatable="yes">Disable news from &lt;a href="https://remmina.org" title="Remmina news site"&gt;remmina.org&lt;/a&gt;</property>
+                        <property name="label" translatable="yes">Disable news from &lt;a href="https://remmina.org" title="Remotter news site"&gt;remmina.org&lt;/a&gt;</property>
                         <property name="use-markup">True</property>
                         <property name="justify">right</property>
                       </object>
@@ -706,7 +706,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                         <property name="halign">start</property>
                         <property name="margin-start">18</property>
                         <property name="margin-end">6</property>
-                        <property name="label" translatable="yes" context="Appearance preferences" comments="How tabs are grouped in the Remmina connection window">Tabs grouping</property>
+                        <property name="label" translatable="yes" context="Appearance preferences" comments="How tabs are grouped in the Remotter connection window">Tabs grouping</property>
                       </object>
                       <packing>
                         <property name="left-attach">0</property>
@@ -950,7 +950,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                         <property name="visible">True</property>
                         <property name="can-focus">True</property>
                         <property name="tooltip-text" translatable="yes">Hexadecimal- or colour names (red, #ff0000).
-It changes the background colour of connection names in the Remmina connection toolbar (when in fullscreen).</property>
+It changes the background colour of connection names in the Remotter connection toolbar (when in fullscreen).</property>
                         <property name="margin-start">6</property>
                         <property name="margin-end">18</property>
                         <property name="margin-top">18</property>
@@ -1870,7 +1870,7 @@ It changes the background colour of connection names in the Remmina connection t
               <object class="GtkViewport">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="tooltip-text" translatable="yes">Time in seconds before Remmina will lock the session and asks for a password again. Default: 300 Seconds.</property>
+                <property name="tooltip-text" translatable="yes">Time in seconds before Remotter will lock the session and asks for a password again. Default: 300 Seconds.</property>
                 <child>
                   <!-- n-columns=2 n-rows=8 -->
                   <object class="GtkGrid">
@@ -1882,12 +1882,12 @@ It changes the background colour of connection names in the Remmina connection t
                       <object class="GtkLabel" id="label_security_use_primary_password">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Set and use a secret key to protect Remmina from unauthorized use.</property>
+                        <property name="tooltip-text" translatable="yes">Set and use a secret key to protect Remotter from unauthorized use.</property>
                         <property name="halign">start</property>
                         <property name="valign">center</property>
                         <property name="margin-start">18</property>
                         <property name="margin-top">9</property>
-                        <property name="label" translatable="yes">Remmina password</property>
+                        <property name="label" translatable="yes">Remotter password</property>
                       </object>
                       <packing>
                         <property name="left-attach">0</property>
@@ -1946,11 +1946,11 @@ It changes the background colour of connection names in the Remmina connection t
                       <object class="GtkLabel" id="label_security_lock_connection">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Enter your Remmina password to connect</property>
+                        <property name="tooltip-text" translatable="yes">Enter your Remotter password to connect</property>
                         <property name="halign">start</property>
                         <property name="valign">center</property>
                         <property name="margin-start">18</property>
-                        <property name="label" translatable="yes" comments="“Require to connect” is “Require the Remmina password before to connect”, the Remmina password is the Master/Principal Password, that is used to protect Remmina from unauthorized use.">Require to connect</property>
+                        <property name="label" translatable="yes" comments="“Require to connect” is “Require the Remotter password before to connect”, the Remotter password is the Master/Principal Password, that is used to protect Remotter from unauthorized use.">Require to connect</property>
                       </object>
                       <packing>
                         <property name="left-attach">0</property>
@@ -1961,7 +1961,7 @@ It changes the background colour of connection names in the Remmina connection t
                       <object class="GtkLabel" id="label_security_lock_edit">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Creation, editing, copying, and deletions require the Remmina password</property>
+                        <property name="tooltip-text" translatable="yes">Creation, editing, copying, and deletions require the Remotter password</property>
                         <property name="halign">start</property>
                         <property name="valign">center</property>
                         <property name="margin-start">18</property>
@@ -1976,11 +1976,11 @@ It changes the background colour of connection names in the Remmina connection t
                       <object class="GtkLabel" id="label_security_lock_view_passwords">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">Enter your Remmina password to view passwords</property>
+                        <property name="tooltip-text" translatable="yes">Enter your Remotter password to view passwords</property>
                         <property name="halign">start</property>
                         <property name="valign">center</property>
                         <property name="margin-start">18</property>
-                        <property name="label" translatable="yes" comments="“Require to view passwords” is “Require the Remmina password before to connect”, the Remmina password is the Master/Principal Password, that is used to protect Remmina from unauthorized use.">Require to view passwords</property>
+                        <property name="label" translatable="yes" comments="“Require to view passwords” is “Require the Remotter password before to connect”, the Remotter password is the Master/Principal Password, that is used to protect Remotter from unauthorized use.">Require to view passwords</property>
                       </object>
                       <packing>
                         <property name="left-attach">0</property>
@@ -2047,7 +2047,7 @@ It changes the background colour of connection names in the Remmina connection t
                       <object class="GtkComboBoxText" id="comboboxtext_security_enc_method">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
-                        <property name="tooltip-text" translatable="yes">These are the encryption methods used by Remmina to store passwords.
+                        <property name="tooltip-text" translatable="yes">These are the encryption methods used by Remotter to store passwords.
 
 Except the "Weak" method, all the others are recommended, "Keystore" is the default, as it integrates with KDE/Plasma and GNOME.
 
@@ -2978,7 +2978,7 @@ Except the "Weak" method, all the others are recommended, "Keystore" is the defa
       <object class="GtkHeaderBar">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
-        <property name="title" translatable="yes">Remmina Preferences</property>
+        <property name="title" translatable="yes">Remotter Preferences</property>
         <property name="show-close-button">True</property>
         <child>
           <object class="GtkButton" id="button_close">

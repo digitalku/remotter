@@ -85,6 +85,10 @@ typedef struct rf_context rfContext;
 
 #define GET_PLUGIN_DATA(gp) (rfContext *)g_object_get_data(G_OBJECT(gp), "plugin-data")
 
+/* Remotter: the OpenSSL security level used when a profile leaves
+ * "TLS Security Level" on Default. 0 lets Windows 7 / Server 2008 R2 connect. */
+#define REMOTTER_DEFAULT_TLS_SECLEVEL 0
+
 /**
  * Performance Flags, from FreeRDP source
  *
@@ -328,6 +332,10 @@ struct rf_context {
 	RemminaScaleMode scale;
 	gboolean user_cancelled;
 	gboolean thread_cancelled;
+	/* Remotter: where FreeRDP's captured log starts for this attempt (rdp_errors.c) */
+	guint64 remotter_log_mark;
+	/* Remotter: the main loop ended because the user closed the connection */
+	gboolean remotter_local_abort;
 
 	CliprdrClientContext *	cliprdr;
 	DispClientContext *	dispcontext;

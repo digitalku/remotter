@@ -3067,7 +3067,7 @@ remmina_ssh_shell_thread(gpointer data)
 	GFile *rf = g_file_new_for_path(remminafile->filename);
 
 	if (remmina_file_get_string(remminafile, "sshlogfolder") == NULL)
-		dir = g_build_path("/", g_get_user_cache_dir(), "remmina", NULL);
+		dir = g_build_path("/", g_get_user_cache_dir(), REMOTTER_DIR_NAME, NULL);
 	else
 		dir = remmina_file_get_string(remminafile, "sshlogfolder");
 

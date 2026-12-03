@@ -69,7 +69,7 @@
 #define MIN_WINDOW_HEIGHT 10
 
 #define KEYFILE_GROUP_REMMINA "remmina"
-#define KEYFILE_GROUP_STATE "Remmina Connection States"
+#define KEYFILE_GROUP_STATE "Remotter Connection States"
 
 static struct timespec times[2];
 
@@ -196,7 +196,7 @@ void remmina_file_set_statefile(RemminaFile *remminafile)
 		g_free(remminafile->statefile);
 
 	gchar *basename = g_path_get_basename(remminafile->filename);
-	gchar *cachedir = g_build_path("/", g_get_user_cache_dir(), "remmina", NULL);
+	gchar *cachedir = g_build_path("/", g_get_user_cache_dir(), REMOTTER_DIR_NAME, NULL);
 	GString *fname = g_string_new(basename);
 
 	remminafile->statefile = g_strdup_printf("%s/%s.state", cachedir, fname->str);
@@ -491,7 +491,7 @@ void remmina_file_set_string(RemminaFile *remminafile, const gchar *setting, con
 		/* We refuse to accept to set the "resolution" field */
 		if (strcmp(setting, "resolution") == 0) {
 			// TRANSLATORS: This is a message that pops up when an external Remmina plugin tries to set the window resolution using a legacy parameter.
-			const gchar *message = _("Using the «resolution» parameter in the Remmina preferences file is deprecated.\n");
+			const gchar *message = _("Using the «resolution» parameter in the Remotter preferences file is deprecated.\n");
 			REMMINA_CRITICAL(message);
 			remmina_main_show_warning_dialog(message);
 			return;
@@ -537,7 +537,7 @@ remmina_file_get_string(RemminaFile *remminafile, const gchar *setting)
 
 	if (strcmp(setting, "resolution") == 0) {
 		// TRANSLATORS: This is a message that pop-up when an external Remmina plugin tries to set the windows resolution using a legacy parameter.
-		const gchar *message = _("Using the «resolution» parameter in the Remmina preferences file is deprecated.\n");
+		const gchar *message = _("Using the «resolution» parameter in the Remotter preferences file is deprecated.\n");
 		REMMINA_CRITICAL(message);
 		remmina_main_show_warning_dialog(message);
 		return NULL;
@@ -805,7 +805,7 @@ void remmina_file_save(RemminaFile *remminafile)
 	if (g_file_set_contents(remminafile->filename, content, length, &err))
 		REMMINA_DEBUG("Profile saved");
 	else
-		REMMINA_WARNING("Remmina connection profile cannot be saved, with error %d (%s)", err->code, err->message);
+		REMMINA_WARNING("Remotter connection profile cannot be saved, with error %d (%s)", err->code, err->message);
 	if (err != NULL)
 		g_error_free(err);
 
@@ -818,7 +818,7 @@ void remmina_file_save(RemminaFile *remminafile)
 	if (g_file_set_contents(remminafile->statefile, content, length, &err))
 		REMMINA_DEBUG("Connection profile states saved");
 	else
-		REMMINA_WARNING("Remmina connection profile cannot be saved, with error %d (%s)", err->code, err->message);
+		REMMINA_WARNING("Remotter connection profile cannot be saved, with error %d (%s)", err->code, err->message);
 	if (err != NULL)
 		g_error_free(err);
 	g_free(content), content = NULL;

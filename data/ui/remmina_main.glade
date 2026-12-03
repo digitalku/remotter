@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Generated with glade 3.38.2 
 
-Remmina - The GTK+ Remmina Remote Desktop Client
+Remotter - The GTK+ Remotter Remote Desktop Client
 Copyright © 2014-2022 Antenore Gatta, Giovanni Panozzo
 Copyright © 2022-2023 Antenore Gatta, Giovanni Panozzo, Hiroyuki Tanaka
 
@@ -23,8 +23,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 <interface domain="remmina">
   <requires lib="gtk+" version="3.12"/>
   <!-- interface-license-type gplv2 -->
-  <!-- interface-name Remmina -->
-  <!-- interface-description The GTK+ Remmina Remote Desktop Client -->
+  <!-- interface-name Remotter -->
+  <!-- interface-description The GTK+ Remotter Remote Desktop Client -->
   <!-- interface-copyright Antenore Gatta, Giovanni Panozzo 2014-2020 -->
   <object class="GtkEntryCompletion" id="entrycompletion">
     <property name="inline-completion">True</property>
@@ -51,7 +51,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
   </object>
   <object class="GtkWindow" id="RemminaMain">
     <property name="can-focus">False</property>
-    <property name="icon-name">org.remmina.Remmina</property>
+    <property name="icon-name">com.digitalku.remotter</property>
     <signal name="delete-event" handler="remmina_main_on_delete_event" swapped="no"/>
     <signal name="destroy" handler="remmina_main_on_destroy_event" swapped="no"/>
     <signal name="drag-data-received" handler="remmina_main_on_drag_data_received" swapped="no"/>
@@ -64,21 +64,107 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         <property name="orientation">vertical</property>
         <child>
           <object class="GtkSearchBar" id="search_bar">
+            <property name="name">remotter-quick-connect</property>
             <property name="visible">True</property>
             <property name="can-focus">False</property>
             <property name="search-mode-enabled">True</property>
             <child>
-              <object class="GtkBox" id="box_quick_connect">
+              <object class="GtkBox" id="box_quick_connect_outer">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="valign">baseline</property>
                 <property name="hexpand">True</property>
+                <property name="orientation">vertical</property>
+                <property name="spacing">8</property>
                 <child>
-                  <object class="GtkComboBoxText" id="combo_quick_connect_protocol">
+                  <!-- Remotter: the quick connect form's heading -->
+                  <object class="GtkLabel" id="label_quick_connect_heading">
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
-                    <property name="tooltip-text" translatable="yes">Select the protocol to use with the quick connect bar.</property>
-                    <property name="active">0</property>
+                    <property name="label" translatable="yes">Quick connect</property>
+                    <property name="xalign">0</property>
+                    <style>
+                      <class name="remotter-heading"/>
+                    </style>
+                  </object>
+                  <packing>
+                    <property name="expand">False</property>
+                    <property name="fill">True</property>
+                    <property name="position">0</property>
+                  </packing>
+                </child>
+                <child>
+                  <object class="GtkBox" id="box_quick_connect">
+                    <property name="visible">True</property>
+                    <property name="can-focus">False</property>
+                    <property name="valign">baseline</property>
+                    <property name="hexpand">True</property>
+                    <property name="spacing">6</property>
+                    <child>
+                      <object class="GtkComboBoxText" id="combo_quick_connect_protocol">
+                        <property name="visible">True</property>
+                        <property name="can-focus">False</property>
+                        <property name="tooltip-text" translatable="yes">Select the protocol to use with the quick connect bar.</property>
+                        <property name="active">0</property>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">1</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkEntry" id="entry_quick_connect_server">
+                        <property name="visible">True</property>
+                        <property name="can-focus">True</property>
+                        <property name="has-focus">True</property>
+                        <property name="is-focus">True</property>
+                        <property name="can-default">True</property>
+                        <property name="has-default">True</property>
+                        <property name="receives-default">True</property>
+                        <property name="tooltip-text" translatable="yes">Search string or server name/IP address for “Quick Connect”</property>
+                        <property name="hexpand">True</property>
+                        <property name="width-chars">40</property>
+                    <property name="placeholder-text" translatable="yes">IP address or hostname, e.g. 203.0.113.10:3389</property>
+                        <property name="secondary-icon-name">edit-clear</property>
+                        <property name="primary-icon-tooltip-text" translatable="yes">Server name or IP address</property>
+                        <property name="secondary-icon-tooltip-text" translatable="yes">Clear</property>
+                        <property name="primary-icon-tooltip-markup" translatable="yes">Server name or IP address</property>
+                        <property name="secondary-icon-tooltip-markup" translatable="yes">Clear</property>
+                        <property name="completion">entrycompletion</property>
+                        <property name="input-hints">GTK_INPUT_HINT_WORD_COMPLETION | GTK_INPUT_HINT_NONE</property>
+                        <signal name="activate" handler="remmina_main_quickconnect_on_click" swapped="no"/>
+                        <signal name="changed" handler="remmina_main_quick_search_on_changed" swapped="no"/>
+                        <signal name="focus-in-event" handler="remmina_main_quick_search_enter" swapped="no"/>
+                        <signal name="icon-press" handler="remmina_main_quick_search_on_icon_press" swapped="no"/>
+                        <signal name="insert-at-cursor" handler="remmina_main_load_files_cb" swapped="no"/>
+                        <accelerator key="f" signal="grab-focus" modifiers="GDK_CONTROL_MASK"/>
+                      </object>
+                      <packing>
+                        <property name="expand">True</property>
+                        <property name="fill">True</property>
+                        <property name="position">2</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <!-- Remotter: connect without pressing Enter -->
+                      <object class="GtkButton" id="button_quick_connect">
+                        <property name="label" translatable="yes">Connect</property>
+                        <property name="visible">True</property>
+                        <property name="sensitive">False</property>
+                        <property name="can-focus">True</property>
+                        <property name="receives-default">False</property>
+                        <property name="tooltip-text" translatable="yes">Connect to the address with the chosen protocol</property>
+                        <signal name="clicked" handler="remmina_main_quickconnect_on_click" swapped="no"/>
+                        <style>
+                          <class name="suggested-action"/>
+                        </style>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="fill">True</property>
+                        <property name="position">3</property>
+                      </packing>
+                    </child>
                   </object>
                   <packing>
                     <property name="expand">False</property>
@@ -87,46 +173,16 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                   </packing>
                 </child>
                 <child>
-                  <object class="GtkEntry" id="entry_quick_connect_server">
-                    <property name="visible">True</property>
-                    <property name="can-focus">True</property>
-                    <property name="has-focus">True</property>
-                    <property name="is-focus">True</property>
-                    <property name="can-default">True</property>
-                    <property name="has-default">True</property>
-                    <property name="receives-default">True</property>
-                    <property name="tooltip-text" translatable="yes">Search string or server name/IP address for “Quick Connect”</property>
-                    <property name="hexpand">True</property>
-                    <property name="width-chars">61</property>
-                    <property name="secondary-icon-name">edit-clear</property>
-                    <property name="primary-icon-tooltip-text" translatable="yes">Server name or IP address</property>
-                    <property name="secondary-icon-tooltip-text" translatable="yes">Clear</property>
-                    <property name="primary-icon-tooltip-markup" translatable="yes">Server name or IP address</property>
-                    <property name="secondary-icon-tooltip-markup" translatable="yes">Clear</property>
-                    <property name="completion">entrycompletion</property>
-                    <property name="input-hints">GTK_INPUT_HINT_WORD_COMPLETION | GTK_INPUT_HINT_NONE</property>
-                    <signal name="activate" handler="remmina_main_quickconnect_on_click" swapped="no"/>
-                    <signal name="changed" handler="remmina_main_quick_search_on_changed" swapped="no"/>
-                    <signal name="focus-in-event" handler="remmina_main_quick_search_enter" swapped="no"/>
-                    <signal name="icon-press" handler="remmina_main_quick_search_on_icon_press" swapped="no"/>
-                    <signal name="insert-at-cursor" handler="remmina_main_load_files_cb" swapped="no"/>
-                    <accelerator key="f" signal="grab-focus" modifiers="GDK_CONTROL_MASK"/>
-                  </object>
-                  <packing>
-                    <property name="expand">True</property>
-                    <property name="fill">True</property>
-                    <property name="position">2</property>
-                  </packing>
-                </child>
-                <child>
-                  <object class="GtkSeparator" id="separator2">
+                  <!-- Remotter: the quick connect resolution, filled in remmina_main.c -->
+                  <object class="GtkBox" id="box_quick_connect_resolution">
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
+                    <property name="spacing">6</property>
                   </object>
                   <packing>
                     <property name="expand">False</property>
                     <property name="fill">True</property>
-                    <property name="position">3</property>
+                    <property name="position">2</property>
                   </packing>
                 </child>
               </object>
@@ -292,8 +348,19 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       </object>
                     </child>
                     <child>
-                      <object class="GtkMenuItem" id="menuitem_tools_mpchange">
+                      <!-- Remotter: default user name and password for Quick Connect -->
+                      <object class="GtkMenuItem" id="menuitem_default_user">
                         <property name="visible">True</property>
+                        <property name="can-focus">False</property>
+                        <property name="action-name">main.defaultuser</property>
+                        <property name="label" translatable="yes">Default user…</property>
+                        <property name="use-underline">True</property>
+                      </object>
+                    </child>
+                    <child>
+                      <object class="GtkMenuItem" id="menuitem_tools_mpchange">
+                        <!-- Remotter: hidden, not needed by customer service -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.mpchange</property>
@@ -343,7 +410,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </child>
                     <child>
                       <object class="GtkMenuItem" id="menuitem_bug_report">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden, it goes to remmina.org -->
+                        <property name="visible">False</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.bug_report</property>
                         <property name="label" translatable="yes">Report Bug</property>
@@ -352,30 +420,34 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </child>
                     <child>
                       <object class="GtkSeparatorMenuItem" id="menuitem_help_separator1">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden with Make default -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                       </object>
                     </child>
                     <child>
                       <object class="GtkMenuItem" id="menuitem_set_default">
-                        <property name="visible">True</property>
+                        <!-- Remotter: moved to Preferences → General -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.default</property>
-                        <property name="label" translatable="yes">Make Remmina your default remote desktop client</property>
+                        <property name="label" translatable="yes">Make Remotter your default remote desktop client</property>
                         <property name="use-underline">True</property>
                       </object>
                     </child>
                     <child>
                       <object class="GtkSeparatorMenuItem">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden, Homepage and Wiki are gone -->
+                        <property name="visible">False</property>
                         <property name="can-focus">False</property>
                       </object>
                     </child>
                     <child>
                       <object class="GtkMenuItem" id="menuitem_help_homepage">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden at the owner's request -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.homepage</property>
@@ -385,7 +457,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </child>
                     <child>
                       <object class="GtkMenuItem" id="menuitem_help_donations">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden, it goes to remmina.org -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.donations</property>
@@ -395,7 +468,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </child>
                     <child>
                       <object class="GtkMenuItem" id="menuitem_help_wiki">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden at the owner's request -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.wiki</property>
@@ -405,11 +479,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </child>
                     <child>
                       <object class="GtkMenuItem" id="menuitem_help_community">
-                        <property name="visible">True</property>
+                        <!-- Remotter: hidden, it goes to remmina.org -->
+                        <property name="visible">False</property>
                         <property name="app-paintable">True</property>
                         <property name="can-focus">False</property>
                         <property name="action-name">app.community</property>
-                        <property name="label" translatable="yes" comments="Remmina community website">Community</property>
+                        <property name="label" translatable="yes" comments="Remotter community website">Community</property>
                         <property name="use-underline">True</property>
                       </object>
                     </child>
@@ -615,7 +690,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
       <object class="GtkHeaderBar" id="main_headerbar">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
-        <property name="title">Remmina - Remote Desktop Client</property>
+        <property name="title">Remotter</property>
         <property name="has-subtitle">False</property>
         <property name="spacing">10</property>
         <property name="show-close-button">True</property>
@@ -632,8 +707,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           </object>
         </child>
         <child>
+          <!-- Remotter: hidden, the quick connect bar is always shown -->
           <object class="GtkToggleButton" id="search_toggle">
-            <property name="visible">True</property>
+            <property name="visible">False</property>
             <property name="can-focus">True</property>
             <property name="receives-default">False</property>
             <property name="tooltip-text" translatable="yes">Show search bar</property>
@@ -646,8 +722,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           </packing>
         </child>
         <child>
+          <!-- Remotter: hidden, list or groups is in Preferences -->
           <object class="GtkToggleButton" id="view_toggle_button">
-            <property name="visible">True</property>
+            <property name="visible">False</property>
             <property name="can-focus">True</property>
             <property name="receives-default">False</property>
             <property name="tooltip-text" translatable="yes">Toggle view</property>
@@ -669,7 +746,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
               <object class="GtkImage" id="image_menu">
                 <property name="visible">True</property>
                 <property name="can-focus">False</property>
-                <property name="tooltip-text" translatable="yes">Remmina main menu</property>
+                <property name="tooltip-text" translatable="yes">Remotter main menu</property>
                 <property name="icon-name">open-menu-symbolic</property>
                 <property name="icon_size">1</property>
               </object>

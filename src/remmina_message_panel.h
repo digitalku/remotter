@@ -69,6 +69,8 @@ typedef void (*RemminaMessagePanelCallback)(void *user_data, int button);
 RemminaMessagePanel *remmina_message_panel_new(void);
 void remmina_message_panel_setup_progress(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data);
 void remmina_message_panel_setup_message(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data);
+/* Remotter: a connection error with its full report and a Copy button */
+void remmina_message_panel_setup_error(RemminaMessagePanel *mp, const gchar *headline, const gchar *report, RemminaMessagePanelCallback response_callback, gpointer response_callback_data);
 void remmina_message_panel_setup_question(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data, gboolean accept);
 void remmina_message_panel_setup_prompt(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data);
 void remmina_message_panel_setup_auth(RemminaMessagePanel *mp, RemminaMessagePanelCallback response_callback, gpointer response_callback_data, const gchar *title, const gchar *password_prompt, unsigned flags);

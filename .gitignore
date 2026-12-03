@@ -4,7 +4,7 @@ builddir
 cmake-build-debug/
 cmake-build-release/
 tags
-data/desktop/org.remmina.Remmina.desktop
+data/desktop/com.digitalku.remotter.desktop
 
 *.snap
 parts
@@ -23,3 +23,7 @@ generated
 CMakeSettings.json
 .vs
 .vscode
+
+# Remotter: local builds, installs and test files
+scratch/
+.remotter-git-revision

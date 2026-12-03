@@ -25,14 +25,14 @@ USRBIN="$(dirname "$(readlink -f "${0}")")"
 REMMINA="@REMMINA_BINARY_PATH@"
 
 if [ ! -f "$REMMINA" ]; then
-    REMMINA="${USRBIN}/remmina"
+    REMMINA="${USRBIN}/remotter"
 fi
 
 if [ ! -f "$REMMINA" ]; then
-    REMMINA="remmina"
+    REMMINA="remotter"
 fi
 
-export GLADE_HOME="$USRBIN/../share/remmina/ui/"
+export GLADE_HOME="$USRBIN/../share/remotter/ui/"
 
 case "$@" in
     *rdp:*)

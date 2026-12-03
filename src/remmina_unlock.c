@@ -59,7 +59,7 @@ static void remmina_unlock_timer_init(void)
 	TRACE_CALL(__func__);
 
 	timer = g_timer_new();
-	REMMINA_DEBUG("Validity timer for Remmina password started");
+	REMMINA_DEBUG("Validity timer for Remotter password started");
 }
 
 static void remmina_unlock_timer_reset(gpointer user_data)
@@ -67,7 +67,7 @@ static void remmina_unlock_timer_reset(gpointer user_data)
 	TRACE_CALL(__func__);
 
 	g_timer_reset(timer);
-	REMMINA_DEBUG("Validity timer for Remmina password reset");
+	REMMINA_DEBUG("Validity timer for Remotter password reset");
 }
 
 static void remmina_unlock_timer_destroy(void)
@@ -154,7 +154,7 @@ gint remmina_unlock_new(GtkWindow *parent)
 		remmina_unlock_dialog = g_new0(RemminaUnlockDialog, 1);
 		remmina_unlock_dialog->retval = FALSE;
 
-		remmina_unlock_dialog->builder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_unlock.glade");
+		remmina_unlock_dialog->builder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_unlock.glade");
 		remmina_unlock_dialog->dialog = GTK_DIALOG(gtk_builder_get_object(remmina_unlock_dialog->builder, "RemminaUnlockDialog"));
 		if (parent)
 			gtk_window_set_transient_for(GTK_WINDOW(remmina_unlock_dialog->dialog), parent);

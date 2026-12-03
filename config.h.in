@@ -14,10 +14,14 @@
 
 #define remmina			"remmina"
 #define REMMINA_APP_ID		"${REMMINA_APP_ID}"
-#define VERSION			"${Remmina_VERSION}"
+#define VERSION			"${REMOTTER_VERSION}"
+#define REMOTTER_BASE_REMMINA_VERSION	"${REMOTTER_BASE_REMMINA_VERSION}"
 #define REMMINA_GIT_REVISION	"${REMMINA_GIT_REVISION}"
 
-#define GETTEXT_PACKAGE		remmina
+#define GETTEXT_PACKAGE		"remotter"
+/* Remotter: the folder name under ~/.config, ~/.local/share and ~/.cache,
+ * so that Remotter never reads or writes Remmina's own settings and profiles */
+#define REMOTTER_DIR_NAME	"remotter"
 
 #define REMMINA_RUNTIME_DATADIR			"${REMMINA_RUNTIME_DATADIR}"
 #define REMMINA_RUNTIME_LOCALEDIR		"${REMMINA_RUNTIME_LOCALEDIR}"

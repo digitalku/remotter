@@ -71,6 +71,11 @@ typedef struct _RemminaMain {
 	GtkComboBoxText *	combo_quick_connect_protocol;
 	GtkEntry *		entry_quick_connect_server;
 	GtkButton *		button_quick_connect;
+	/* Remotter: quick connect resolution, under the quick connect bar */
+	GtkComboBoxText *	combo_quick_connect_resolution;
+	GtkWidget *		box_quick_connect_custom_res;
+	GtkSpinButton *		spin_quick_connect_res_width;
+	GtkSpinButton *		spin_quick_connect_res_height;
 	/* Other widgets */
 	GtkTreeView *		tree_files_list;
 	GtkTreeViewColumn *	column_files_list_name;
@@ -121,6 +126,9 @@ void remmina_main_show_warning_dialog(const gchar *message);
 void remmina_main_on_action_application_about(GSimpleAction *action, GVariant *param, gpointer data);
 void remmina_main_on_action_application_bug_report(GSimpleAction *action, GVariant *param, gpointer data);
 void remmina_main_on_action_application_default(GSimpleAction *action, GVariant *param, gpointer data);
+/* Remotter */
+void remmina_main_on_action_default_user(GSimpleAction *action, GVariant *param, gpointer data);
+gboolean remmina_main_set_as_default_client(void);
 void remmina_main_on_action_application_mpchange(GSimpleAction *action, GVariant *param, gpointer data);
 void remmina_main_on_action_application_plugins(GSimpleAction *action, GVariant *param, gpointer data);
 void remmina_main_on_action_application_dark_theme(GSimpleAction *action, GVariant *param, gpointer data);

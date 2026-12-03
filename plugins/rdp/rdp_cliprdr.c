@@ -266,7 +266,7 @@ static UINT remmina_rdp_cliprdr_server_format_list(CliprdrClientContext *context
 	clipboard = (rfClipboard *)context->custom;
 	gp = clipboard->rfi->protocol_widget;
 
-	REMMINA_PLUGIN_DEBUG("gp=%p: Received a new ServerFormatList from server clipboard. Remmina version = %s",
+	REMMINA_PLUGIN_DEBUG("gp=%p: Received a new ServerFormatList from server clipboard. Remotter version = %s",
 						 gp, VERSION);
 
 	GtkTargetList *list = gtk_target_list_new(NULL, 0);

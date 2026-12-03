@@ -665,7 +665,7 @@ static JsonNode *remmina_info_stats_get_indicator(void)
 		json_builder_add_string_value(b, "AppIndicator on GtkStatusIcon/xembed");
 #else
 		/** Remmina fallback to GtkStatusIcon/xembed */
-		json_builder_add_string_value(b, "Remmina icon on GtkStatusIcon/xembed");
+		json_builder_add_string_value(b, "Remotter icon on GtkStatusIcon/xembed");
 #endif
 	}else {
 		/** Remmina icon is NOT active */
@@ -1142,7 +1142,7 @@ gboolean remmina_info_show_response(gpointer user_data)
 
 	RemminaInfoMessage *message = (RemminaInfoMessage*)user_data;
 
-	remmina_info_dialog->builder = remmina_public_gtk_builder_new_from_resource("/org/remmina/Remmina/src/../data/ui/remmina_info.glade");
+	remmina_info_dialog->builder = remmina_public_gtk_builder_new_from_resource("/com/digitalku/remotter/src/../data/ui/remmina_info.glade");
 	remmina_info_dialog->dialog = GTK_DIALOG(gtk_builder_get_object(remmina_info_dialog->builder, "RemminaInfoDialog"));
 
 	remmina_info_dialog->remmina_info_text_view = GTK_TEXT_VIEW(GET_OBJ("remmina_info_text_view"));

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Remotter Connect
+Comment=Open remote desktop connections with Remotter
+Categories=GTK;GNOME;X-GNOME-NetworkSettings;Network;
+Keywords=remote desktop;rdp;vnc;ssh;
+TryExec=@REMMINA_BINARY_PATH@
+Exec=remotter-file-wrapper -c %U
+Icon=@REMMINA_ICON@
+MimeType=application/x-remmina;x-scheme-handler/remmina;x-scheme-handler/rdp;x-scheme-handler/vnc;
+Actions=Edit;
+Terminal=false
+StartupNotify=true
+NoDisplay=true
+
+[Desktop Action Edit]
+Name=Remotter Edit
+Exec=@REMMINA_BINARY_PATH@ -e %U
