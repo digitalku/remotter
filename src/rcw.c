@@ -66,6 +66,7 @@
 #include "remmina_unlock.h"
 #include "remmina_utils.h"
 #include "remmina_widget_pool.h"
+#include "remotter_theme.h"
 #include "remmina/remmina_trace_calls.h"
 
 #ifdef GDK_WINDOWING_WAYLAND
@@ -4130,7 +4131,7 @@ static RemminaConnectionWindow *rcw_create_scrolled(gint width, gint height, gbo
 	gtk_widget_realize(GTK_WIDGET(cnnwin));
 
 	gtk_window_set_default_size(GTK_WINDOW(cnnwin), width, height);
-	g_object_set(settings, "gtk-application-prefer-dark-theme", remmina_pref.dark_theme, NULL);
+	g_object_set(settings, "gtk-application-prefer-dark-theme", remotter_theme_prefer_dark(), NULL); /* Remotter: also the desktop's colour scheme */
 
 	/* Create the toolbar. Remotter: built for its tool items' state, never shown */
 	toolbar = rcw_create_toolbar(cnnwin, SCROLLED_WINDOW_MODE, FALSE);

@@ -427,7 +427,10 @@ void remmina_icon_init(void)
 		 * looks in the icon themes it knows. Give it Remotter's own icon
 		 * folder too, so the icon shows from any install prefix (a build
 		 * tree, ~/.local) instead of a placeholder. */
-		{
+		/* Not in the Flatpak: the shell would then search that sandbox
+		 * path alone, which it cannot see, and show "⋯"; there it finds
+		 * the icons Flatpak exports. */
+		if (!g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS)) {
 			gchar *icondir = g_build_filename(REMMINA_RUNTIME_DATADIR, "icons", NULL);
 			if (g_file_test(icondir, G_FILE_TEST_IS_DIR))
 				app_indicator_set_icon_theme_path(remmina_icon.icon, icondir);

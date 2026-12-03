@@ -159,6 +159,24 @@ The owner asked for an interface that does not look like Remmina.
 - `src/remmina_pref_dialog.c`: "Default application" row with **Make Remotter
   the default** at the bottom of the General tab (`grid_options`, row 16).
 
+## 3d. Dark mode and the Flatpak
+
+- `src/remotter_theme.c` / `.h` (new): reads `org.freedesktop.appearance
+  color-scheme` from the settings portal (inside and outside the sandbox),
+  follows its changes, and sets `gtk-application-prefer-dark-theme` when the
+  desktop prefers dark or Preferences' dark theme is on
+  (`remotter_theme_prefer_dark()` replaces `remmina_pref.dark_theme` in the
+  four upstream `g_object_set` calls). When the desktop's GTK theme is not
+  installed where Remotter runs (Yaru-dark inside the Flatpak), it names
+  Adwaita, because GTK 3 drops the dark variant when it falls back.
+  Started from `remmina_on_startup()`.
+- `src/remmina_icon.c`: no `IconThemePath` for the tray icon inside the
+  Flatpak: Ubuntu's AppIndicator extension then searches that path alone,
+  which is a sandbox path, and showed "⋯". The exported icons are found
+  without it.
+- `CMakeLists.txt`: the git revision comes from `.remotter-git-revision` when
+  there is no `.git` (written by `packaging/flatpak/source.sh`).
+
 ## 4. RDP, VNC and SSH only
 
 - Deleted: `plugins/exec`, `gvnc`, `kwallet`, `python_wrapper`, `spice`,

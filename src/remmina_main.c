@@ -69,6 +69,7 @@
 #include "remmina_unlock.h"
 #include "remotter_history.h"
 #include "remotter_default_user.h"
+#include "remotter_theme.h"
 #include "remmina/remmina_trace_calls.h"
 
 static RemminaMain *remminamain;
@@ -1221,7 +1222,7 @@ void remmina_main_reload_preferences(void)
 {
 	GtkSettings *settings;
 	settings = gtk_settings_get_default();
-	g_object_set(settings, "gtk-application-prefer-dark-theme", remmina_pref.dark_theme, NULL);
+	g_object_set(settings, "gtk-application-prefer-dark-theme", remotter_theme_prefer_dark(), NULL); /* Remotter: also the desktop's colour scheme */
 	if (remminamain) {
 		if(remmina_pref.hide_searchbar){
 			gtk_toggle_button_set_active(remminamain->search_toggle, FALSE);
@@ -1522,7 +1523,7 @@ void remmina_main_on_action_application_dark_theme(GSimpleAction *action, GVaria
 		remmina_pref.dark_theme = 0;
 	remmina_pref_save();
 
-	g_object_set(settings, "gtk-application-prefer-dark-theme", remmina_pref.dark_theme, NULL);
+	g_object_set(settings, "gtk-application-prefer-dark-theme", remotter_theme_prefer_dark(), NULL); /* Remotter: also the desktop's colour scheme */
 }
 
 void remmina_main_on_action_help_homepage(GSimpleAction *action, GVariant *param, gpointer data)
@@ -2381,7 +2382,7 @@ static void remmina_main_init(void)
 	REMMINA_DEBUG("Initializing the Remotter main window");
 	/* Switch to a dark theme if the user enabled it */
 	settings = gtk_settings_get_default();
-	g_object_set(settings, "gtk-application-prefer-dark-theme", remmina_pref.dark_theme, NULL);
+	g_object_set(settings, "gtk-application-prefer-dark-theme", remotter_theme_prefer_dark(), NULL); /* Remotter: also the desktop's colour scheme */
 
 	REMMINA_DEBUG ("Initializing monitor");
 	remminamain->monitor = remmina_network_monitor_new();

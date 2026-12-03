@@ -67,6 +67,7 @@
 #include "remmina_sftp_plugin.h"
 #include "remmina_ssh_plugin.h"
 #include "remmina_widget_pool.h"
+#include "remotter_theme.h"
 #include "remmina/remmina_trace_calls.h"
 #include "remmina_info.h"
 
@@ -305,6 +306,8 @@ static void remmina_on_startup(GApplication *app)
 	 * when Remotter runs from a build tree */
 	gtk_icon_theme_add_resource_path(gtk_icon_theme_get_default(), "/com/digitalku/remotter/src/../data/desktop");
 	gtk_window_set_default_icon_name(REMMINA_APP_ID);
+	/* Remotter: dark or light as the desktop says (also inside the Flatpak) */
+	remotter_theme_init();
 
 	/* Setting the X11 program class (WM_CLASS) is necessary to group
 	* windows with .desktop file which has the same StartupWMClass */
