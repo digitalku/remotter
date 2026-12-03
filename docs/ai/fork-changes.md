@@ -156,6 +156,8 @@ The owner asked for an interface that does not look like Remmina.
   refuses, the usual login prompt appears.
 - `src/remmina_file_editor.c`: a new profile that already has a name keeps it
   (upstream always wrote "Quick Connect").
+- `src/remmina_file.c`: `remmina_file_get_datetime()` returns "Never" for a
+  profile that was never connected (upstream showed 2009-10-16).
 - `src/remmina_pref_dialog.c`: "Default application" row with **Make Remotter
   the default** at the bottom of the General tab (`grid_options`, row 16).
 

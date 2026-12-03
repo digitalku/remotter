@@ -1046,6 +1046,10 @@ remmina_file_get_datetime(RemminaFile *remminafile)
 		// The BDAY "Fri, 16 Oct 2009 07:04:46 GMT"
 		mtime = 1255676686;
 		const gchar *last_success = remmina_file_get_string(remminafile, "last_success");
+		/* Remotter: a profile never connected says so, instead of
+		 * upstream's 2009-10-16 placeholder */
+		if (!last_success)
+			return g_strdup(_("Never"));
 		if (last_success) {
 			GDateTime *dt;
 			tmps = g_strconcat(last_success, "T00:00:00Z", NULL);

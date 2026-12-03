@@ -64,7 +64,7 @@ keyring entries, and must be able to run beside an installed Remmina.
 - New user-visible text is English, plain and specific. Error text says what
   happened and what to check.
 - Never put passwords in an error report or a log.
-- Commit only when the owner asks. Commit messages in English.
+- Commit only when the owner asks. Commit messages in English, ending at the body (no `Co-Authored-By`). The branch is `main` (GitHub: digitalku/remotter).
 - Conversation with the owner is in Indonesian; code, comments and docs are in
   English.
 
