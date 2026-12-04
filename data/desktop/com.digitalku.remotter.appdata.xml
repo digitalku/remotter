@@ -61,6 +61,14 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.1" date="2026-12-04">
+      <description>
+        <p>The question asked when closing a connection has a "Don't ask again"
+          box. Preferences, General, "Ask before closing a connection" turns the
+          question back on, and it now also covers closing several connections
+          at once.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-03">
       <description>
         <p>Quick Connect now finds out whether an address is RDP or VNC by itself
