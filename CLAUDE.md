@@ -32,6 +32,10 @@ Read this file, then `docs/ai/fork-changes.md` before changing anything.
   owner cares most about: never shorten or hide error information.
 - **Quick Connect has a resolution row** under the address bar, saved in the
   preferences and restored on the next start, and a **Connect** button.
+- **Files copy and paste over RDP, both ways** (`plugins/rdp/rdp_cliprdr_files.c`):
+  files copied in Files go to Windows Explorer, and files copied in Windows
+  are downloaded into `~/.cache/remotter/clipboard/` when pasted. No FUSE.
+  VNC copies text only.
 - **History, Saved, Default user.** Under the quick connect form, History
   (default tab, every Quick Connect) and Saved (profiles); a History entry can
   be saved as a profile. Preferences → Login sets a user name and password

@@ -153,6 +153,22 @@ struct rf_clipboard {
 
 	/* Stats for clipboard download */
 	struct timeval clientformatdatarequest_tv;
+
+	/* Remotter: copy and paste of files (rdp_cliprdr_files.c) */
+	UINT32			server_clip_flags;      /* the server's general clipboard flags */
+	GPtrArray *		local_files;            /* the local files the server was given; files_mutex */
+	UINT32			server_file_format_id;  /* the server's FileGroupDescriptorW, 0 if none */
+	gint			srv_data_generation;    /* changes whenever srv_data is freed */
+	GMutex			files_mutex;
+	GCond			files_cond;
+	UINT32			files_stream_id;
+	gboolean		files_waiting;          /* a FileContents request is out */
+	gboolean		files_success;
+	gboolean		files_abort;            /* stop the download in progress */
+	gboolean		files_lost;             /* ... because the connection dropped */
+	gboolean		files_downloading;
+	BYTE *			files_data;
+	UINT32			files_data_len;
 };
 typedef struct rf_clipboard rfClipboard;
 

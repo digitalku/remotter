@@ -57,6 +57,8 @@ set(REMMINA_PLUGIN_RDP_SRCS
     rdp_channels.h
     rdp_errors.c
     rdp_errors.h
+    rdp_cliprdr_files.c
+    rdp_cliprdr_files.h
     )
 
 add_definitions(-DFREERDP_REQUIRED_MAJOR=${FREERDP_REQUIRED_MAJOR})

@@ -26,6 +26,8 @@
       <li>Log in from Remotter, or on the server's own Windows login screen</li>
       <li>Windows 7 and Windows Server 2008 R2 connect out of the box: TLS
         security level 0 is the default for RDP</li>
+      <li>Copy and paste files between this computer and the remote Windows,
+        both ways (RDP)</li>
       <li>The connection window grows to show the whole remote screen, as far
         as your screen allows</li>
       <li>When a connection fails or drops, the whole report is shown: FreeRDP's

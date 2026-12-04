@@ -45,6 +45,7 @@
 #include "rdp_file.h"
 #include "rdp_settings.h"
 #include "rdp_cliprdr.h"
+#include "rdp_cliprdr_files.h" /* Remotter: file copy and paste */
 #include "rdp_monitor.h"
 #include "rdp_channels.h"
 #include "rdp_errors.h"
@@ -319,6 +320,8 @@ static BOOL rf_process_event_queue(RemminaProtocolWidget *gp)
 #endif
 			response.requestedFormatData = event->clipboard_formatdataresponse.data;
 			rfi->clipboard.context->ClientFormatDataResponse(rfi->clipboard.context, &response);
+			/* Remotter: the data is copied into the PDU; upstream leaked it */
+			free(event->clipboard_formatdataresponse.data);
 		}
 			break;
 
@@ -469,6 +472,8 @@ static BOOL rf_auto_reconnect(rfContext *rfi)
 
 	rfi->is_reconnecting = TRUE;
 	rfi->stop_reconnecting_requested = FALSE;
+	/* Remotter: a download of remote files cannot go on */
+	remotter_cliprdr_files_connection_lost(&rfi->clipboard);
 
 	/* Get the value set in FreeRDP_AutoReconnectMaxRetries (20) */
 	maxattempts = freerdp_settings_get_uint32(settings, FreeRDP_AutoReconnectMaxRetries);
@@ -2831,6 +2836,13 @@ static gboolean complete_cleanup_on_main_thread(gpointer data)
 	rfContext *rfi = (rfContext *)data;
 	RemminaProtocolWidget *gp;
 
+	/* Remotter: a paste may be downloading remote files in a nested main
+	 * loop that uses rfi: stop it and come back once it has returned */
+	if (rfi->clipboard.files_downloading) {
+		remotter_cliprdr_files_abort(&rfi->clipboard);
+		return G_SOURCE_CONTINUE;
+	}
+
 	remmina_rdp_clipboard_free(rfi);
 
 	gdi_free(rfi->clientContext.context.instance);
@@ -3014,6 +3026,9 @@ static gboolean remmina_rdp_close_connection(RemminaProtocolWidget *gp)
 		rfi->clipboard.srv_clip_data_wait = SCDW_ABORTING;
 		usleep(100000);
 	}
+	/* Remotter: stop a download of remote files */
+	if (rfi)
+		remotter_cliprdr_files_abort(&rfi->clipboard);
 
 	if (rfi->is_reconnecting) {
 		/* Special case: window closed when attempting to reconnect */

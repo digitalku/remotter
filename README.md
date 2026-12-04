@@ -46,6 +46,8 @@ by [Digitalku](https://digitalku.com).
 - 🖥️ **Windows 7 works out of the box.** RDP uses OpenSSL security level 0
   unless a profile says otherwise, so Windows 7 and Windows Server 2008 R2,
   which only speak TLS 1.0, connect without touching a setting.
+- 📋 **Copy files both ways.** Copy files in Files and paste them in the
+  remote Windows Explorer, or copy them in Windows and paste them here (RDP).
 - 🔍 **Answers when something is wrong.** If a server cannot be reached, the
   report says why: FreeRDP's error code and what it means, what the server
   said, the settings that were tried, the log of that attempt, and what to

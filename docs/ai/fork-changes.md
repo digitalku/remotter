@@ -293,6 +293,57 @@ The owner asked for an interface that does not look like Remmina.
   "Confirm before closing multiple tabs", which was wrong), so the question
   can be turned back on there.
 
+## 3i. Copy and paste of files over RDP, both ways
+
+Upstream copied text and images only: `remmina_rdp_cliprdr_server_file_contents_*`
+were stubs that were never hooked up, and a local `text/uri-list` went to the
+server as Remmina's private `CB_FORMAT_TEXTURILIST`, which Windows ignores.
+
+- `plugins/rdp/rdp_cliprdr_files.c` / `.h` (new):
+  - Capabilities: the server's general flags are kept
+    (`clipboard->server_clip_flags`); when they have
+    `CB_STREAM_FILECLIP_ENABLED`, Remotter announces
+    `CB_STREAM_FILECLIP_ENABLED | CB_FILECLIP_NO_FILE_PATHS |
+    CB_HUGE_FILE_SUPPORT_ENABLED` (no clip data locking).
+  - This computer → remote: when the local clipboard has files
+    (`x-special/gnome-copied-files`, the portal types, or `text/uri-list`
+    with `file:` URIs), the client format list gets `FileGroupDescriptorW`
+    (id `0xC0F0`). When the server asks for it,
+    `remotter_cliprdr_files_local_file_list()` reads the URIs (in the
+    Flatpak through `application/vnd.portal.filetransfer`, since
+    `text/uri-list` holds host paths), walks folders, builds the
+    `FILEDESCRIPTORW` list and keeps the paths in `clipboard->local_files`;
+    `remotter_files_contents_request()` answers the server's FileContents
+    SIZE and RANGE requests from that list on the channel thread.
+  - Remote → this computer: a server `FileGroupDescriptorW` is offered to
+    GTK as `x-special/gnome-copied-files` and `text/uri-list`. On paste the
+    list is fetched like any format, then `remotter_cliprdr_files_paste()`
+    downloads every file with FileContents RANGE requests of 1 MiB into
+    `~/.cache/remotter/clipboard/<date-time>-XXXXXX/` (a nested main loop,
+    as upstream does for text), keeps the modification times, and pastes the
+    top-level entries. A second paste of the same copy uses the download.
+    Downloads older than an hour are removed when the next one starts.
+    Names from the server with empty parts, `.` or `..` are refused.
+  - Failures show a dialog with the reason (file refused or not sent within
+    30 s, connection lost, a name Windows does not allow, a file of 2 GB or
+    more when the server lacks huge-file support, unreadable local files) and
+    go to the log. Not when the user closed the connection.
+  - FreeRDP's own file context (`client_cliprdr_file.h`) is not used: with
+    FUSE (Ubuntu's FreeRDP) it mounts an empty folder in `/tmp` for every
+    connection, left mounted when Remotter is killed; the Flatpak's FreeRDP
+    has no FUSE. So there is no FUSE in either build.
+- `plugins/rdp/rdp_cliprdr.c`: calls into the above (capabilities, server
+  format list, format data response, paste, client format list, the server's
+  data request, init and free); `remmina_rdp_cliprdr_cached_clipboard_free()`
+  frees a file list and bumps `srv_data_generation`, which stops a download
+  whose list was replaced.
+- `plugins/rdp/rdp_plugin.c`: `remmina_rdp_close_connection()` stops a
+  download; `rf_auto_reconnect()` stops it as "connection lost";
+  `complete_cleanup_on_main_thread()` waits (returns `G_SOURCE_CONTINUE`)
+  while a download's nested main loop still uses `rfi`. The format data
+  response sent to the server is now freed after sending (upstream leaked it).
+- `plugins/rdp/rdp_plugin.h`: the new `rf_clipboard` fields.
+
 ## 4. RDP and VNC only
 
 - No SSH at all: `CMakeLists.txt` declares `option(WITH_LIBSSH … OFF)` and

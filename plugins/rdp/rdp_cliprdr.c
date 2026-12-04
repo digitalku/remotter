@@ -36,6 +36,7 @@
 
 #include "rdp_plugin.h"
 #include "rdp_cliprdr.h"
+#include "rdp_cliprdr_files.h" /* Remotter: file copy and paste */
 #include "rdp_event.h"
 
 #include <freerdp/freerdp.h>
@@ -69,8 +70,9 @@ UINT32 remmina_rdp_cliprdr_get_format_from_gdkatom(GdkAtom atom)
 		rc = CB_FORMAT_JPEG;
 	if (g_strcmp0("image/bmp", name) == 0)
 		rc = CF_DIB;
-	if (g_strcmp0("text/uri-list", name) == 0)
-		rc = CB_FORMAT_TEXTURILIST;
+	/* Remotter: text/uri-list is no longer sent as Remmina's private
+	 * CB_FORMAT_TEXTURILIST, which Windows does not know: local files are
+	 * offered as FileGroupDescriptorW (rdp_cliprdr_files.c) */
 	g_free(name);
 	return rc;
 }
@@ -201,6 +203,8 @@ static void remmina_rdp_cliprdr_send_client_capabilities(rfClipboard *clipboard)
 
 	generalCapabilitySet.version = CB_CAPS_VERSION_2;
 	generalCapabilitySet.generalFlags = CB_USE_LONG_FORMAT_NAMES;
+	/* Remotter: file copy and paste, when the server supports it */
+	generalCapabilitySet.generalFlags |= remotter_cliprdr_files_client_flags(clipboard);
 
 	clipboard->context->ClientCapabilities(clipboard->context, &capabilities);
 }
@@ -221,6 +225,8 @@ static UINT remmina_rdp_cliprdr_monitor_ready(CliprdrClientContext *context, con
 static UINT remmina_rdp_cliprdr_server_capabilities(CliprdrClientContext *context, const CLIPRDR_CAPABILITIES *capabilities)
 {
 	TRACE_CALL(__func__);
+	/* Remotter: whether the server can copy and paste files */
+	remotter_cliprdr_files_server_capabilities((rfClipboard *)context->custom, capabilities);
 	return CHANNEL_RC_OK;
 }
 
@@ -235,10 +241,15 @@ void remmina_rdp_cliprdr_cached_clipboard_free(rfClipboard *clipboard)
 		fmt = clipboard->format;
 		if (fmt == CB_FORMAT_PNG || fmt == CF_DIB || fmt == CF_DIBV5 || fmt == CB_FORMAT_JPEG) {
 			g_object_unref(clipboard->srv_data);
+		} else if (fmt != 0 && fmt == clipboard->server_file_format_id) {
+			/* Remotter: the server's file list */
+			remotter_cliprdr_files_server_list_free(clipboard->srv_data);
 		} else {
 			free(clipboard->srv_data);
 		}
 		clipboard->srv_data = NULL;
+		/* Remotter: tells a file download in progress that its list is gone */
+		g_atomic_int_inc(&clipboard->srv_data_generation);
 	}
 	pthread_mutex_unlock(&clipboard->srv_data_mutex);
 }
@@ -278,6 +289,7 @@ static UINT remmina_rdp_cliprdr_server_format_list(CliprdrClientContext *context
 
 	remmina_rdp_cliprdr_cached_clipboard_free(clipboard);
 	clipboard->server_html_format_id = 0;
+	clipboard->server_file_format_id = 0; /* Remotter */
 
 	REMMINA_PLUGIN_DEBUG("gp=%p: format list from the server:", gp);
 	for (i = 0; i < formatList->numFormats; i++) {
@@ -337,6 +349,12 @@ static UINT remmina_rdp_cliprdr_server_format_list(CliprdrClientContext *context
 			GdkAtom atom = gdk_atom_intern(gtkFormatName, TRUE);
 			gtk_target_list_add(list, atom, 0, format->formatId);
 			clipboard->server_html_format_id = format->formatId;
+		} else if (remotter_cliprdr_files_is_server_format(format)) {
+			/* Remotter: files copied on the remote computer, pasted
+			 * locally as files (downloaded on paste) */
+			gtkFormatName = "x-special/gnome-copied-files, text/uri-list";
+			remotter_cliprdr_files_add_targets(list, format->formatId);
+			clipboard->server_file_format_id = format->formatId;
 		}
 		REMMINA_PLUGIN_DEBUG("the server has clipboard format %d: %s -> GTK %s", format->formatId, serverFormatName, gtkFormatName);
 	}
@@ -558,7 +576,10 @@ static UINT remmina_rdp_cliprdr_server_format_data_response(CliprdrClientContext
 		}
 		default:
 		{
-			if (rfi->clipboard.format == clipboard->server_html_format_id) {
+			if (rfi->clipboard.format != 0 && rfi->clipboard.format == clipboard->server_file_format_id) {
+				/* Remotter: the list of files copied on the remote computer */
+				output = remotter_cliprdr_files_server_list_new(data, size);
+			} else if (rfi->clipboard.format == clipboard->server_html_format_id) {
 				/* Converting from Microsoft HTML Clipboard Format to pure text/html
 				 * https://docs.microsoft.com/en-us/windows/win32/dataxchg/html-clipboard-format */
 				int p = 0, lstart = 0;
@@ -698,6 +719,13 @@ void remmina_rdp_cliprdr_request_data(GtkClipboard *gtkClipboard, GtkSelectionDa
 
 	}
 
+	/* Remotter: files copied on the remote computer are downloaded, then
+	 * pasted (without holding srv_data_mutex while downloading) */
+	if (info != 0 && info == clipboard->server_file_format_id) {
+		remotter_cliprdr_files_paste(gp, clipboard, selection_data);
+		return;
+	}
+
 	pthread_mutex_lock(&clipboard->srv_data_mutex);
 	if (clipboard->srv_data != NULL) {
 		REMMINA_PLUGIN_DEBUG("gp=%p pasting data to local application", gp);
@@ -751,7 +779,8 @@ CLIPRDR_FORMAT_LIST *remmina_rdp_cliprdr_get_client_format_list(RemminaProtocolW
 		result = gtk_clipboard_wait_for_targets(gtkClipboard, &targets, &loccount);
 	REMMINA_PLUGIN_DEBUG("gp=%p sending to server the following local clipboard content formats", gp);
 	if (result && loccount > 0) {
-		formats = (CLIPRDR_FORMAT *)malloc(loccount * sizeof(CLIPRDR_FORMAT));
+		/* Remotter: one more for FileGroupDescriptorW */
+		formats = (CLIPRDR_FORMAT *)malloc((loccount + 1) * sizeof(CLIPRDR_FORMAT));
 		srvcount = 0;
 		for (i = 0; i < loccount; i++) {
 			formatId = remmina_rdp_cliprdr_get_format_from_gdkatom(targets[i]);
@@ -763,6 +792,13 @@ CLIPRDR_FORMAT_LIST *remmina_rdp_cliprdr_get_client_format_list(RemminaProtocolW
 				formats[srvcount].formatName = NULL;
 				srvcount++;
 			}
+		}
+		/* Remotter: local files, offered as a Windows file list */
+		if (remotter_cliprdr_files_local_has_files(&rfi->clipboard, gtkClipboard, targets, loccount)) {
+			REMMINA_PLUGIN_DEBUG("     local files will be sent to remote as %s", REMOTTER_CLIPRDR_FILE_FORMAT_NAME);
+			formats[srvcount].formatId = remotter_cliprdr_files_local_format_id(&rfi->clipboard);
+			formats[srvcount].formatName = (char *)REMOTTER_CLIPRDR_FILE_FORMAT_NAME;
+			srvcount++;
 		}
 		if (srvcount > 0) {
 			retp = (struct retp_t *)malloc(sizeof(struct retp_t) + sizeof(CLIPRDR_FORMAT) * srvcount);
@@ -816,7 +852,11 @@ void remmina_rdp_cliprdr_get_clipboard_data(RemminaProtocolWidget *gp, RemminaPl
 	RemminaPluginRdpEvent rdp_event = { 0 };
 
 	gtkClipboard = gtk_widget_get_clipboard(rfi->drawing_area, GDK_SELECTION_CLIPBOARD);
-	if (gtkClipboard) {
+	/* Remotter: the server pastes the files of the local clipboard */
+	UINT32 file_format = remotter_cliprdr_files_local_format_id(&rfi->clipboard);
+	if (gtkClipboard && file_format != 0 && ui->clipboard.format == file_format) {
+		outbuf = remotter_cliprdr_files_local_file_list(&rfi->clipboard, gtkClipboard, &size);
+	} else if (gtkClipboard) {
 		switch (ui->clipboard.format) {
 		case CF_TEXT:
 		case CF_UNICODETEXT:
@@ -997,6 +1037,7 @@ void remmina_rdp_clipboard_free(rfContext *rfi)
 	TRACE_CALL(__func__);
 
 	remmina_rdp_cliprdr_cached_clipboard_free(&(rfi->clipboard));
+	remotter_cliprdr_files_free(&(rfi->clipboard)); /* Remotter */
 
 }
 
@@ -1034,4 +1075,7 @@ void remmina_rdp_cliprdr_init(rfContext *rfi, CliprdrClientContext *cliprdr)
 	cliprdr->ServerFormatListResponse = remmina_rdp_cliprdr_server_format_list_response;
 	cliprdr->ServerFormatDataRequest = remmina_rdp_cliprdr_server_format_data_request;
 	cliprdr->ServerFormatDataResponse = remmina_rdp_cliprdr_server_format_data_response;
+
+	/* Remotter: file copy and paste */
+	remotter_cliprdr_files_init(clipboard, cliprdr);
 }

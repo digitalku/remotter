@@ -78,6 +78,9 @@ Only the parts Remotter's work touches. File names keep upstream's
   - `rdp_plugin.h`: `rfContext` (`struct rf_context`), the per-connection
     state.
   - `rdp_errors.c`: Remotter's FreeRDP log capture and error details.
+  - `rdp_cliprdr_files.c`: copy and paste of files over the RDP clipboard,
+    both ways (`rdp_cliprdr.c` calls it); remote files are downloaded into
+    `~/.cache/remotter/clipboard/` on paste.
   - `rdp_event.c`, `rdp_graphics.c`, `rdp_cliprdr.c`, `rdp_channels.c`,
     `rdp_monitor.c`, `rdp_file.c` (.rdp import/export), `rdp_settings.c`
     (the RDP page of Preferences).
