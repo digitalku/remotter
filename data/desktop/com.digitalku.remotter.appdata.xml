@@ -63,6 +63,17 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.3" date="2026-12-04">
+      <description>
+        <p>Files can be copied and pasted over RDP, both ways: copy files in
+          Files and paste them in the remote Windows Explorer, or copy them in
+          Windows and paste them here.</p>
+        <p>A new option, Preferences, General, "Hide the main window while
+          connected" (off by default), hides the main window once a connection
+          succeeds and shows it again when the last connection window
+          closes.</p>
+      </description>
+    </release>
     <release version="0.2.2" date="2026-12-04">
       <description>
         <p>History shows every connection again as soon as a Quick Connect starts:
