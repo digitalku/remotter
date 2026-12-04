@@ -204,6 +204,8 @@ void remmina_pref_on_dialog_destroy(GtkWidget *widget, gpointer user_data)
 	remmina_pref.deny_screenshot_clipboard = gtk_switch_get_active(GTK_SWITCH(remmina_pref_dialog->switch_options_deny_screenshot_clipboard));
 	remmina_pref.save_view_mode = gtk_switch_get_active(GTK_SWITCH(remmina_pref_dialog->switch_options_remember_last_view_mode));
 	remmina_pref.confirm_close = gtk_switch_get_active(GTK_SWITCH(remmina_pref_dialog->switch_options_confirm_close));
+	/* Remotter */
+	remmina_pref.remotter_hide_main_on_connect = gtk_switch_get_active(remmina_pref_dialog->switch_options_remotter_hide_main);
 	remmina_pref.use_primary_password = gtk_switch_get_active(GTK_SWITCH(remmina_pref_dialog->switch_security_use_primary_password));
 	remmina_pref.lock_connect = gtk_switch_get_active(GTK_SWITCH(remmina_pref_dialog->switch_security_lock_connect));
 	remmina_pref.lock_edit = gtk_switch_get_active(GTK_SWITCH(remmina_pref_dialog->switch_security_lock_edit));
@@ -454,6 +456,8 @@ static void remmina_pref_dialog_init(gboolean load_plugins)
 
 	gtk_switch_set_active(GTK_SWITCH(remmina_pref_dialog->switch_options_remember_last_view_mode), remmina_pref.save_view_mode);
 	gtk_switch_set_active(GTK_SWITCH(remmina_pref_dialog->switch_options_confirm_close), remmina_pref.confirm_close);
+	/* Remotter */
+	gtk_switch_set_active(remmina_pref_dialog->switch_options_remotter_hide_main, remmina_pref.remotter_hide_main_on_connect);
 #if SODIUM_VERSION_INT >= 90200
 	gtk_switch_set_active(GTK_SWITCH(remmina_pref_dialog->switch_security_use_primary_password), remmina_pref.use_primary_password);
 	gtk_widget_set_sensitive(GTK_WIDGET(remmina_pref_dialog->switch_security_use_primary_password), TRUE);
@@ -826,8 +830,10 @@ GtkWidget *remmina_pref_dialog_new(gint default_tab, GtkWindow *parent)
 		gtk_widget_set_halign(button, GTK_ALIGN_START);
 		gtk_widget_set_tooltip_text(button, _("Open rdp:// and vnc:// links and .remmina files with Remotter"));
 		g_signal_connect(button, "clicked", G_CALLBACK(remmina_pref_dialog_on_make_default_clicked), NULL);
-		gtk_grid_attach(grid, label, 0, 16, 1, 1);
-		gtk_grid_attach(grid, button, 1, 16, 2, 1);
+		/* Remotter: row 17, below "Hide the main window while connected" (15)
+		 * and "Ask before closing a connection" (16) */
+		gtk_grid_attach(grid, label, 0, 17, 1, 1);
+		gtk_grid_attach(grid, button, 1, 17, 2, 1);
 		gtk_widget_show(label);
 		gtk_widget_show(button);
 	}
@@ -860,6 +866,8 @@ GtkWidget *remmina_pref_dialog_new(gint default_tab, GtkWindow *parent)
 	remmina_pref_dialog->switch_options_deny_screenshot_clipboard = GTK_SWITCH(GET_OBJECT("switch_options_deny_screenshot_clipboard"));
 	remmina_pref_dialog->switch_options_remember_last_view_mode = GTK_SWITCH(GET_OBJECT("switch_options_remember_last_view_mode"));
 	remmina_pref_dialog->switch_options_confirm_close = GTK_SWITCH(GET_OBJECT("switch_options_confirm_close"));
+	/* Remotter */
+	remmina_pref_dialog->switch_options_remotter_hide_main = GTK_SWITCH(GET_OBJECT("switch_options_remotter_hide_main"));
 	remmina_pref_dialog->switch_security_use_primary_password = GTK_SWITCH(GET_OBJECT("switch_security_use_primary_password"));
 	remmina_pref_dialog->unlock_timeout = GTK_ENTRY(GET_OBJECT("unlock_timeout"));
 	remmina_pref_dialog->switch_security_lock_connect = GTK_SWITCH(GET_OBJECT("switch_security_lock_connect"));

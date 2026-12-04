@@ -248,6 +248,9 @@ typedef struct _RemminaPref {
 	gboolean		remotter_rdp_login_in_app;
 	/* Remotter: connect to RDP servers without checking their certificate */
 	gboolean		remotter_rdp_ignore_certificate;
+	/* Remotter: hide the main window while a connection is open, show it
+	 * again when the last connection window closes (off by default) */
+	gboolean		remotter_hide_main_on_connect;
 
 	/* Crypto */
 	gchar *			secret;

@@ -418,6 +418,9 @@ void remmina_pref_init(void)
 	/* Remotter: Preferences → Login, off unless switched on */
 	remmina_pref.remotter_rdp_ignore_certificate =
 		g_key_file_get_boolean(gkeyfile, "remmina_pref", "remotter_rdp_ignore_certificate", NULL);
+	/* Remotter: Preferences → General, off unless switched on */
+	remmina_pref.remotter_hide_main_on_connect =
+		g_key_file_get_boolean(gkeyfile, "remmina_pref", "remotter_hide_main_on_connect", NULL);
 
 	if (g_key_file_has_key(gkeyfile, "remmina_pref", "toolbar_placement", NULL))
 		remmina_pref.toolbar_placement = g_key_file_get_integer(gkeyfile, "remmina_pref", "toolbar_placement", NULL);
@@ -999,6 +1002,8 @@ gboolean remmina_pref_save(void)
 	g_key_file_set_integer(gkeyfile, "remmina_pref", "quickconnect_resolution_height", remmina_pref.quickconnect_resolution_height);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "remotter_rdp_login_in_app", remmina_pref.remotter_rdp_login_in_app);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "remotter_rdp_ignore_certificate", remmina_pref.remotter_rdp_ignore_certificate);
+	/* Remotter */
+	g_key_file_set_boolean(gkeyfile, "remmina_pref", "remotter_hide_main_on_connect", remmina_pref.remotter_hide_main_on_connect);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "fullscreen_on_auto", remmina_pref.fullscreen_on_auto);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "always_show_tab", remmina_pref.always_show_tab);
 	g_key_file_set_boolean(gkeyfile, "remmina_pref", "always_show_notes", remmina_pref.always_show_notes);

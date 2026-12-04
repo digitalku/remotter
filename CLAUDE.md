@@ -45,6 +45,10 @@ Read this file, then `docs/ai/fork-changes.md` before changing anything.
   Off: RDP connects without NLA and without that form, so the server's own
   Windows login screen appears, and the RDP default user is not used.
   Servers that require NLA refuse that, and the error report says so.
+- **Preferences → General → "Hide the main window while connected"** (off
+  by default): the main window is hidden after a connection succeeds and
+  shown again when the last connection window closes (after an error panel
+  is closed too). See `docs/ai/fork-changes.md` 3j.
 - **It must not look like Remmina.** The main window is a quick connect form
   above "Saved connections"; the connection window has a header bar with one
   menu button instead of the icon toolbar on the side (fullscreen: the same

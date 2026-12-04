@@ -143,6 +143,10 @@ static GtkTargetEntry remmina_drop_types[] =
 static GCancellable *qc_detect_cancel;
 /* Remotter: the address Auto is looking at, as it was typed */
 static gchar *qc_detect_text;
+/* Remotter: the main window hidden while connected (remotter_main_hide_for_connection()) */
+static gboolean remotter_main_hidden_for_connection = FALSE;
+static gint remotter_main_hidden_x, remotter_main_hidden_y;
+static guint remotter_main_restore_source = 0;
 
 static char *quick_connect_plugin_list[] =
 {
@@ -271,6 +275,9 @@ static gboolean remmina_main_idle_destroy(gpointer data)
 void remmina_main_on_destroy_event(void)
 {
 	TRACE_CALL(__func__);
+
+	/* Remotter: a destroyed main window is not brought back */
+	remotter_main_hidden_for_connection = FALSE;
 
 	if (remminamain) {
 		/* Invalidate remminamain->window to avoid multiple destructions */
@@ -2652,6 +2659,65 @@ GtkWindow *remmina_main_get_window(void)
 		return NULL;
 	remminamain->window = GTK_WINDOW(RM_GET_OBJECT("RemminaMain"));
 	return remminamain->window;
+}
+
+/* Remotter: Preferences → General → "Hide the main window while connected".
+ * rco_on_connect() hides the main window when a connection succeeds; each
+ * connection window's destroy handler asks for it back, and it is shown
+ * again once no connection window is left (a window with an error panel
+ * counts, so the report stays on screen until the user closes it).
+ * Hidden, not destroyed: the Quick Connect form keeps its state. */
+
+void remotter_main_hide_for_connection(void)
+{
+	TRACE_CALL(__func__);
+	GtkWindow *window;
+
+	if (!remmina_pref.remotter_hide_main_on_connect)
+		return;
+	/* Not open (started with -c, or closed): nothing to hide, and it is
+	 * not created just for that */
+	window = remmina_main_get_window();
+	if (!window || !gtk_widget_get_visible(GTK_WIDGET(window)))
+		return;
+
+	gtk_window_get_position(window, &remotter_main_hidden_x, &remotter_main_hidden_y);
+	gtk_widget_hide(GTK_WIDGET(window));
+	remotter_main_hidden_for_connection = TRUE;
+	REMMINA_DEBUG("Main window hidden while connected");
+}
+
+static gboolean remotter_main_restore_idle(gpointer data)
+{
+	TRACE_CALL(__func__);
+	GtkWindow *window;
+
+	remotter_main_restore_source = 0;
+	if (!remotter_main_hidden_for_connection)
+		return G_SOURCE_REMOVE;
+	/* Another connection window is still open (another connection, or a
+	 * window that replaced this one when switching to or from fullscreen) */
+	if (remmina_widget_pool_find(REMMINA_TYPE_CONNECTION_WINDOW, NULL))
+		return G_SOURCE_REMOVE;
+
+	remotter_main_hidden_for_connection = FALSE;
+	window = remmina_main_get_window();
+	/* Already shown again from the tray icon or "Open main window" */
+	if (!window || gtk_widget_get_visible(GTK_WIDGET(window)))
+		return G_SOURCE_REMOVE;
+
+	gtk_window_move(window, remotter_main_hidden_x, remotter_main_hidden_y);
+	gtk_window_present(window);
+	REMMINA_DEBUG("Last connection window closed: main window shown again");
+	return G_SOURCE_REMOVE;
+}
+
+void remotter_main_restore_after_connections(void)
+{
+	TRACE_CALL(__func__);
+	/* On idle: the closing window is still in the widget pool now */
+	if (remotter_main_hidden_for_connection && !remotter_main_restore_source)
+		remotter_main_restore_source = g_idle_add(remotter_main_restore_idle, NULL);
 }
 
 void remmina_main_update_file_datetime(RemminaFile *file)

@@ -455,6 +455,38 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       </packing>
                     </child>
                     <child>
+                      <!-- Remotter: hide the main window while connected (remotter_hide_main_on_connect) -->
+                      <object class="GtkLabel" id="label_options_remotter_hide_main">
+                        <property name="visible">True</property>
+                        <property name="can-focus">False</property>
+                        <property name="halign">start</property>
+                        <property name="margin-start">18</property>
+                        <property name="margin-end">6</property>
+                        <property name="label" translatable="yes">Hide the main window while connected</property>
+                        <property name="tooltip-text" translatable="yes">After a connection succeeds, the main window is hidden. It comes back when the last connection window closes, also after an error. The tray icon and the connection menu's "Open main window" still show it.</property>
+                        <property name="justify">right</property>
+                      </object>
+                      <packing>
+                        <property name="left-attach">0</property>
+                        <property name="top-attach">15</property>
+                      </packing>
+                    </child>
+                    <child>
+                      <object class="GtkSwitch" id="switch_options_remotter_hide_main">
+                        <property name="visible">True</property>
+                        <property name="can-focus">True</property>
+                        <property name="halign">start</property>
+                        <property name="valign">center</property>
+                        <property name="margin-end">18</property>
+                        <property name="tooltip-text" translatable="yes">After a connection succeeds, the main window is hidden. It comes back when the last connection window closes, also after an error. The tray icon and the connection menu's "Open main window" still show it.</property>
+                      </object>
+                      <packing>
+                        <property name="left-attach">1</property>
+                        <property name="top-attach">15</property>
+                        <property name="width">2</property>
+                      </packing>
+                    </child>
+                    <child>
                       <object class="GtkLabel" id="label_options_confirm_close">
                         <property name="visible">True</property>
                         <property name="can-focus">False</property>
@@ -467,7 +499,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       </object>
                       <packing>
                         <property name="left-attach">0</property>
-                        <property name="top-attach">15</property>
+                        <property name="top-attach">16</property>
                       </packing>
                     </child>
                     <child>
@@ -481,7 +513,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       </object>
                       <packing>
                         <property name="left-attach">1</property>
-                        <property name="top-attach">15</property>
+                        <property name="top-attach">16</property>
                         <property name="width">2</property>
                       </packing>
                     </child>

@@ -344,6 +344,57 @@ server as Remmina's private `CB_FORMAT_TEXTURILIST`, which Windows ignores.
   response sent to the server is now freed after sending (upstream leaked it).
 - `plugins/rdp/rdp_plugin.h`: the new `rf_clipboard` fields.
 
+## 3j. Hide the main window while connected
+
+The owner asked for Windows Remote Desktop's behaviour as an option: once
+connected, the main window goes away, and it comes back when the remote
+session's window closes. Off by default.
+
+- `src/remmina_pref.c` / `.h`: `remotter_hide_main_on_connect` in
+  `[remmina_pref]`, FALSE when missing.
+- `data/ui/remmina_preferences.glade`: General tab, row 15, "Hide the main
+  window while connected" (`switch_options_remotter_hide_main`, with a
+  tooltip); "Ask before closing a connection" moved to row 16.
+  `src/remmina_pref_dialog.c` / `.h` read and store it; "Default
+  application" moved from row 16 to 17.
+- `src/remmina_main.c` / `.h`:
+  - `remotter_main_hide_for_connection()` hides (not destroys) the main
+    window when the option is on and the window exists and is visible, and
+    remembers its position. The Quick Connect form keeps its state.
+  - `remotter_main_restore_after_connections()` schedules an idle check:
+    when no `RemminaConnectionWindow` is left in the widget pool, the main
+    window is moved back and presented. On idle because the closing window
+    is still in the pool, and because switching to or from fullscreen
+    replaces one connection window with another.
+  - `remmina_main_on_destroy_event()` forgets the hidden state, so a main
+    window the user closed meanwhile is not recreated.
+- `src/rcw.c`:
+  - `rco_on_connect()` calls the hide function on the first "connect" of a
+    connection (`cnnobj->remotter_connected_once`), so a reconnect does not
+    hide a main window the user opened again.
+  - `rcw_destroy()` calls the restore function for every connection window.
+  - The setup error dialog of `rcw_open_from_file_full()` gets no parent
+    when the main window is hidden.
+
+Behaviour in the edge cases:
+
+- A connection that fails before connecting never hides the main window.
+- A session that drops, or fails after connecting, keeps its window with
+  the error panel (the full report); the main window comes back only after
+  that window is closed, so the report is never hidden by it.
+- Several connections: hidden at the first success, shown again when the
+  last connection window closes (a window still showing an error panel
+  counts as open).
+- The tray icon, the connection menu's "Open main window" and starting
+  `remotter` again show it at any time (`REMMINA_COMMAND_MAIN`); closing the
+  last connection then leaves it as it is.
+- Started with `remotter -c …`, or with the main window closed: nothing is
+  hidden and no main window is created; quitting after the last connection
+  is upstream's rule (`remmina_application_condexit()`), unchanged.
+- The hidden main window still counts as open for
+  `remmina_application_condexit()`, so Remotter does not quit while it is
+  hidden, even without a tray icon.
+
 ## 4. RDP and VNC only
 
 - No SSH at all: `CMakeLists.txt` declares `option(WITH_LIBSSH … OFF)` and

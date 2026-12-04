@@ -187,6 +187,8 @@ typedef struct _RemminaConnectionObject {
 	gboolean			dynres_unlocked;
 
 	gulong				deferred_open_size_allocate_handler;
+	/* Remotter: "connect" was seen once (the main window is hidden only then) */
+	gboolean			remotter_connected_once;
 } RemminaConnectionObject;
 
 enum {
@@ -797,6 +799,8 @@ static void rcw_destroy(GtkWidget *widget, gpointer data)
 		g_source_remove(priv->remotter_grow_eventsource);
 		priv->remotter_grow_eventsource = 0;
 	}
+	/* Remotter: the main window comes back when no connection window is left */
+	remotter_main_restore_after_connections();
 
 	/* There is no need to destroy priv->floating_toolbar_widget,
 	 * because it’s our child and will be destroyed automatically */
@@ -4899,6 +4903,14 @@ static void rco_on_connect(RemminaProtocolWidget *gp, RemminaConnectionObject *c
 
 	/* Remotter: make room for the whole remote screen */
 	rcw_remotter_schedule_grow(cnnobj->cnnwin);
+
+	/* Remotter: hide the main window while connected, if Preferences →
+	 * General says so; only on the first "connect" of this connection, so
+	 * a main window shown again by the user is not hidden by a reconnect */
+	if (!cnnobj->remotter_connected_once) {
+		cnnobj->remotter_connected_once = TRUE;
+		remotter_main_hide_for_connection();
+	}
 }
 
 static void cb_lasterror_confirmed(void *cbdata, int btn)
@@ -5137,6 +5149,10 @@ GtkWidget *rcw_open_from_file_full(RemminaFile *remminafile, GCallback disconnec
 	if (remmina_protocol_widget_has_error((RemminaProtocolWidget *)cnnobj->proto)) {
 		GtkWindow *wparent;
 		wparent = remmina_main_get_window();
+		/* Remotter: the main window may be hidden while other connections are
+		 * open; a dialog on a hidden parent may not show, so give it none */
+		if (wparent && !gtk_widget_get_visible(GTK_WIDGET(wparent)))
+			wparent = NULL;
 		msg = remmina_protocol_widget_get_error_message((RemminaProtocolWidget *)cnnobj->proto);
 		/* Remotter: the full report, with a Copy button */
 		remotter_error_dialog_run(wparent, remminafile, msg);
