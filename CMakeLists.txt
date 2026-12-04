@@ -43,7 +43,7 @@ project(
   DESCRIPTION "Remote desktop client for checking customers' servers"
   LANGUAGES C CXX
 )
-set(REMOTTER_VERSION "0.2.1")
+set(REMOTTER_VERSION "0.2.2")
 set(REMOTTER_BASE_REMMINA_VERSION "${Remmina_VERSION}")
 
 list(APPEND CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${CMAKE_SOURCE_DIR}/cmake)

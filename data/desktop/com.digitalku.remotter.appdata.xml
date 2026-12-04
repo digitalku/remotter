@@ -61,6 +61,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.2" date="2026-12-04">
+      <description>
+        <p>History shows every connection again as soon as a Quick Connect starts:
+          the address field is emptied, so it no longer hides the other
+          entries until Remotter is opened again.</p>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-04">
       <description>
         <p>The question asked when closing a connection has a "Don't ask again"
