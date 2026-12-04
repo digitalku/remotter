@@ -141,6 +141,8 @@ static GtkTargetEntry remmina_drop_types[] =
 #define REMOTTER_QC_AUTO "AUTO"
 /* Remotter: set while Auto is looking for the protocol */
 static GCancellable *qc_detect_cancel;
+/* Remotter: the address Auto is looking at, as it was typed */
+static gchar *qc_detect_text;
 
 static char *quick_connect_plugin_list[] =
 {
@@ -215,6 +217,7 @@ void remmina_main_destroy(void)
 			g_cancellable_cancel(qc_detect_cancel);
 			g_clear_object(&qc_detect_cancel);
 		}
+		g_clear_pointer(&qc_detect_text, g_free);
 		if (remminamain->window)
 			gtk_widget_destroy(GTK_WIDGET(remminamain->window));
 
@@ -1617,6 +1620,28 @@ static void remmina_main_quickconnect_open(const gchar *protocol, const gchar *s
 	rcw_open_from_file(remminafile);
 }
 
+/* Remotter: the quick connect text also filters History, so once a
+ * connection has started the field is emptied and History shows every entry
+ * again, the new one on top. With only_if, the field is emptied only while it
+ * still holds that text (Auto: the user may have typed something new while it
+ * was looking). */
+static void remmina_main_quickconnect_clear(const gchar *only_if)
+{
+	gchar *text;
+
+	if (!remminamain || !remminamain->entry_quick_connect_server)
+		return;
+	if (only_if) {
+		text = g_strstrip(g_strdup(gtk_entry_get_text(remminamain->entry_quick_connect_server)));
+		if (g_strcmp0(text, only_if) != 0) {
+			g_free(text);
+			return;
+		}
+		g_free(text);
+	}
+	gtk_entry_set_text(remminamain->entry_quick_connect_server, "");
+}
+
 /* ---- Remotter: the History tab ---- */
 
 enum {
@@ -1750,8 +1775,10 @@ static void rt_history_connect(void)
 
 	if (kioskmode && kioskmode == TRUE)
 		return;
-	if (rt_history_selected(&protocol, &server, &mode, &w, &h))
+	if (rt_history_selected(&protocol, &server, &mode, &w, &h)) {
 		remmina_main_quickconnect_open(protocol, server, mode, w, h, NULL);
+		remmina_main_quickconnect_clear(NULL);  /* Remotter */
+	}
 	g_free(protocol);
 	g_free(server);
 }
@@ -2171,12 +2198,16 @@ static void remmina_main_qc_detect_done(const gchar *protocol, const gchar *serv
 	remmina_main_quickconnect_open(protocol, server, remmina_pref.quickconnect_resolution_mode,
 				       remmina_pref.quickconnect_resolution_width,
 				       remmina_pref.quickconnect_resolution_height, note);
+	remmina_main_quickconnect_clear(qc_detect_text);
+	g_clear_pointer(&qc_detect_text, g_free);
 }
 
 static void remmina_main_qc_detect_begin(const gchar *server)
 {
 	TRACE_CALL(__func__);
 	qc_detect_cancel = g_cancellable_new();
+	g_free(qc_detect_text);
+	qc_detect_text = g_strstrip(g_strdup(gtk_entry_get_text(remminamain->entry_quick_connect_server)));
 	remmina_main_qc_detect_ui(TRUE);
 	remotter_autodetect_start(server, qc_detect_cancel, remmina_main_qc_detect_done, NULL);
 }
@@ -2245,6 +2276,7 @@ static gboolean remmina_main_quickconnect(void)
 	remmina_main_quickconnect_open(qcp, server, remmina_pref.quickconnect_resolution_mode,
 				       remmina_pref.quickconnect_resolution_width,
 				       remmina_pref.quickconnect_resolution_height, NULL);
+	remmina_main_quickconnect_clear(NULL);
 	g_free(server);
 	g_free(server_trimmed);
 	g_free(qcp);

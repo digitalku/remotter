@@ -153,6 +153,11 @@ The owner asked for an interface that does not look like Remmina.
     the quick connect text, with Connect, Save to Saved…, Remove and Clear
     history. Double-click connects. Save to Saved… opens the profile editor
     filled in from the entry (name = server, default user name and domain).
+  - `remmina_main_quickconnect_clear()`: once a Quick Connect has started
+    (from the bar or from History) the address field is emptied, because
+    its text filters History: left there, History showed only that server
+    until the next start. After Auto, only while the field still holds the
+    address it looked at (`qc_detect_text`), so text typed meanwhile stays.
   - Main menu: Make default is hidden there and moved to Preferences. (The
     menu's Default user… was removed: it is Preferences → Login now, 3e.)
   - `remmina_main_set_as_default_client()`: the old menu action's body,
