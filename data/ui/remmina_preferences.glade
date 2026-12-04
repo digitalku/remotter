@@ -462,7 +462,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                         <property name="margin-start">18</property>
                         <property name="margin-end">6</property>
                         <property name="margin-bottom">18</property>
-                        <property name="label" translatable="yes">Confirm before closing multiple tabs</property>
+                        <property name="label" translatable="yes">Ask before closing a connection</property>
                         <property name="justify">right</property>
                       </object>
                       <packing>

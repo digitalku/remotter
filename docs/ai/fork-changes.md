@@ -276,6 +276,18 @@ The owner asked for an interface that does not look like Remmina.
 - `CMakeLists.txt`: the git revision comes from `.remotter-git-revision` when
   there is no `.git` (written by `packaging/flatpak/source.sh`).
 
+## 3h. Close confirmation with "Don't ask again"
+
+- `src/rcw.c`: `remotter_confirm_close()` shows the close question (one or
+  several open connections) with a "Don't ask again" check box; ticking it
+  and answering Yes sets `remmina_pref.confirm_close` to FALSE and saves the
+  preferences. `rcw_delete()` now asks only when `confirm_close` is on, for
+  several connections too (upstream always asked for several).
+- `data/ui/remmina_preferences.glade`: the General tab's switch for
+  `confirm_close` reads "Ask before closing a connection" (upstream:
+  "Confirm before closing multiple tabs", which was wrong), so the question
+  can be turned back on there.
+
 ## 4. RDP and VNC only
 
 - No SSH at all: `CMakeLists.txt` declares `option(WITH_LIBSSH … OFF)` and

@@ -667,12 +667,46 @@ static void rcw_close_all_connections(RemminaConnectionWindow *cnnwin)
 	}
 }
 
+/* Remotter: the close confirmation, with a "Don't ask again" check box.
+ * Ticking it and answering Yes turns off Preferences → General →
+ * "Ask before closing a connection" (remmina_pref.confirm_close), which
+ * covers one and several open connections alike. Returns TRUE to close. */
+static gboolean remotter_confirm_close(RemminaConnectionWindow *cnnwin, gint nopen)
+{
+	GtkWidget *dialog, *check;
+	gint response;
+
+	if (nopen > 1)
+		dialog = gtk_message_dialog_new(GTK_WINDOW(cnnwin), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
+						GTK_BUTTONS_YES_NO,
+						_("Are you sure you want to close %i active connections in the current window?"), nopen);
+	else
+		dialog = gtk_message_dialog_new(GTK_WINDOW(cnnwin), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
+						GTK_BUTTONS_YES_NO,
+						_("Are you sure you want to close this last active connection?"));
+	gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(dialog),
+						 _("You can turn this question back on in Preferences → General."));
+
+	check = gtk_check_button_new_with_mnemonic(_("_Don't ask again"));
+	gtk_widget_set_halign(check, GTK_ALIGN_START);
+	gtk_box_pack_end(GTK_BOX(gtk_message_dialog_get_message_area(GTK_MESSAGE_DIALOG(dialog))), check, FALSE, FALSE, 0);
+	gtk_widget_show(check);
+
+	response = gtk_dialog_run(GTK_DIALOG(dialog));
+	if (response == GTK_RESPONSE_YES && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(check))) {
+		remmina_pref.confirm_close = FALSE;
+		remmina_pref_save();
+	}
+	gtk_widget_destroy(dialog);
+
+	return response == GTK_RESPONSE_YES;
+}
+
 gboolean rcw_delete(RemminaConnectionWindow *cnnwin)
 {
 	TRACE_CALL(__func__);
 	RemminaConnectionWindowPriv *priv = cnnwin->priv;
 	GtkNotebook *notebook;
-	GtkWidget *dialog;
 	gint i, n, nopen;
 
 	/* connection already closed */
@@ -693,25 +727,11 @@ gboolean rcw_delete(RemminaConnectionWindow *cnnwin)
 			if (!remmina_protocol_widget_is_closed((RemminaProtocolWidget *)cnnobj->proto))
 				nopen ++;
 		}
-		if (nopen > 1) {
-			dialog = gtk_message_dialog_new(GTK_WINDOW(cnnwin), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
-							GTK_BUTTONS_YES_NO,
-							_("Are you sure you want to close %i active connections in the current window?"), nopen);
-			i = gtk_dialog_run(GTK_DIALOG(dialog));
-			gtk_widget_destroy(dialog);
-			if (i != GTK_RESPONSE_YES)
+		/* Remotter: upstream always asked for several connections and asked
+		 * for one only with confirm_close; now confirm_close decides both */
+		if (nopen > 0 && remmina_pref.confirm_close) {
+			if (!remotter_confirm_close(cnnwin, nopen))
 				return FALSE;
-		}
-		else if (nopen == 1) {
-			if (remmina_pref.confirm_close) {
-				dialog = gtk_message_dialog_new(GTK_WINDOW(cnnwin), GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION,
-								GTK_BUTTONS_YES_NO,
-								_("Are you sure you want to close this last active connection?"));
-				i = gtk_dialog_run(GTK_DIALOG(dialog));
-				gtk_widget_destroy(dialog);
-				if (i != GTK_RESPONSE_YES)
-					return FALSE;
-			}
 		}
 	}
 	rcw_close_all_connections(cnnwin);
