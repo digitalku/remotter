@@ -63,6 +63,16 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.4" date="2026-12-09">
+      <description>
+        <p>Windows 7 and Windows Server 2008 R2 servers without the TLS 1.2
+          update can be reached. They failed with "Could not connect to the
+          RDP server via TLS", because only TLS 1.2 and newer were
+          allowed.</p>
+        <p>The connection error report shows which TLS versions were allowed,
+          and its hints for a failed TLS handshake say what stopped it.</p>
+      </description>
+    </release>
     <release version="0.2.3" date="2026-12-04">
       <description>
         <p>Files can be copied and pasted over RDP, both ways: copy files in
