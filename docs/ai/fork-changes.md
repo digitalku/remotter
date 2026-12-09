@@ -14,6 +14,16 @@ keep. Search for `Remotter:` in the code to find each one.
 OpenSSL level 0 allows TLS 1.0 and the old ciphers Windows 7 / 2008 R2 offer.
 A profile that picks a level explicitly keeps it.
 
+Level 0 alone stopped being enough with FreeRDP 3.34, which sets
+`FreeRDP_TLSMinVersion` to TLS 1.2 by default: an unpatched Windows 7 (TLS 1.0
+only) then fails with `ERRCONNECT_TLS_CONNECT_FAILED` right after negotiation.
+So at level 0, `remmina_rdp_main()` also lowers `FreeRDP_TLSMinVersion` to
+TLS 1.0 (`REMOTTER_TLS1_VERSION` in `rdp_plugin.h`); the handshake still uses
+the highest version both sides support. Levels 1 and up keep FreeRDP's
+minimum. The error report shows a "TLS versions:" line, and its TLS hint
+(`rdp_errors.c`) says whether the level or the minimum version was the
+obstacle.
+
 ## 2. Full connection error reports
 
 The owner's main requirement: customer service must see everything about a

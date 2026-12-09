@@ -89,6 +89,12 @@ typedef struct rf_context rfContext;
  * "TLS Security Level" on Default. 0 lets Windows 7 / Server 2008 R2 connect. */
 #define REMOTTER_DEFAULT_TLS_SECLEVEL 0
 
+/* Remotter: OpenSSL's TLS1_VERSION. FreeRDP 3.34 raised its default
+ * FreeRDP_TLSMinVersion to TLS 1.2, which Windows 7 / Server 2008 R2 without
+ * the TLS 1.2 update cannot speak; at security level 0 the minimum goes back
+ * down to TLS 1.0. */
+#define REMOTTER_TLS1_VERSION 0x0301
+
 /**
  * Performance Flags, from FreeRDP source
  *

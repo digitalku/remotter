@@ -216,6 +216,20 @@ static const gchar *yes_no(BOOL b)
 }
 
 /* What to look at next, for the errors customer service meets most */
+/* Remotter: an OpenSSL protocol version number as "1.0" … "1.3" (callers
+ * handle 0, which means no limit). */
+static const gchar *tls_version_name(UINT16 v)
+{
+	switch (v) {
+	case 0x0300: return "SSL 3.0";
+	case 0x0301: return "1.0";
+	case 0x0302: return "1.1";
+	case 0x0303: return "1.2";
+	case 0x0304: return "1.3";
+	default: return _("unknown");
+	}
+}
+
 static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *settings, gboolean windows_login,
 			 CONNECTION_STATE state, gboolean in_session)
 {
@@ -256,8 +270,21 @@ static void append_hints(GString *out, UINT32 e, UINT32 errinfo, rdpSettings *se
 			g_string_append(h, _("- On the VPS: Remote Desktop must be allowed (System Properties → Remote) and the “TermService” service running.\n"));
 			break;
 		case ERRCONNECT_TLS_CONNECT_FAILED:
-			g_string_append(h, _("- The TLS handshake failed. Windows 7 / Server 2008 R2 need TLS Security Level 0, which is the default in Remotter: check that the profile does not set another level.\n"));
-			g_string_append(h, _("- Then try “Security protocol negotiation” = RDP in the profile’s Advanced tab.\n"));
+		{
+			/* Remotter: Windows 7 / 2008 R2 without the TLS 1.2 update need
+			 * both level 0 and TLS 1.0; say which of the two is missing */
+			UINT32 level = freerdp_settings_get_uint32(settings, FreeRDP_TlsSecLevel);
+			UINT16 minv = freerdp_settings_get_uint16(settings, FreeRDP_TLSMinVersion);
+			g_string_append(h, _("- The TLS handshake failed. Windows 7 / Server 2008 R2 without the TLS 1.2 update only speak TLS 1.0: that needs TLS Security Level 0 (Remotter’s default), and then Remotter allows TLS 1.0.\n"));
+			if (level != 0)
+				g_string_append_printf(h, _("- This profile sets TLS Security Level %u, which refuses TLS 1.0: set it to Default in the profile’s Advanced tab.\n"), level);
+			else if (minv > 0x0301)
+				g_string_append_printf(h, _("- The lowest TLS version allowed was %s, so a server that only speaks TLS 1.0 cannot connect.\n"), tls_version_name(minv));
+			else
+				g_string_append(h, _("- TLS 1.0 was allowed, so the server refused for another reason: “unsupported protocol” in the log means it offers none of the versions above; “handshake failure” or a reset often means its RDP certificate is broken (System log on the VPS: Schannel event 36870).\n"));
+			g_string_append(h, _("- Then try “Security protocol negotiation” = RDP in the profile’s Advanced tab (a server that requires NLA refuses it).\n"));
+			g_string_append(h, _("- On the VPS, installing the Windows 7 TLS 1.2 update (KB3080079) fixes this for every client.\n"));
+		}
 			g_string_append(h, _("- The FreeRDP log below names the TLS error (for example “unsupported protocol” or “handshake failure”).\n"));
 			break;
 		case ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED:
@@ -406,6 +433,18 @@ gchar *remotter_rdp_error_details(rfContext *rfi, UINT32 e)
 	g_string_append_printf(out, "\n  %-22s %s", _("Stage reached:"), freerdp_state_string(state));
 	g_string_append_printf(out, "\n  %-22s %u\n", _("TLS security level:"),
 			       freerdp_settings_get_uint32(settings, FreeRDP_TlsSecLevel));
+	/* Remotter: the TLS versions FreeRDP was allowed to offer */
+	{
+		UINT16 minv = freerdp_settings_get_uint16(settings, FreeRDP_TLSMinVersion);
+		UINT16 maxv = freerdp_settings_get_uint16(settings, FreeRDP_TLSMaxVersion);
+		if (maxv == 0 && minv == 0)
+			g_string_append_printf(out, "  %-22s %s\n", _("TLS versions:"), _("any"));
+		else if (maxv == 0)
+			g_string_append_printf(out, _("  %-22s %s or newer\n"), _("TLS versions:"), tls_version_name(minv));
+		else
+			g_string_append_printf(out, _("  %-22s %s to %s\n"), _("TLS versions:"),
+					       minv ? tls_version_name(minv) : _("any"), tls_version_name(maxv));
+	}
 	/* Remotter: say where "yes" comes from */
 	g_string_append_printf(out, "  %-22s %s%s\n", _("Ignore certificate:"),
 			       yes_no(freerdp_settings_get_bool(settings, FreeRDP_IgnoreCertificate)),

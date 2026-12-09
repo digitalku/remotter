@@ -2185,6 +2185,16 @@ static gboolean remmina_rdp_main(RemminaProtocolWidget *gp)
 		i = REMOTTER_DEFAULT_TLS_SECLEVEL;
 	freerdp_settings_set_uint32(rfi->clientContext.context.settings, FreeRDP_TlsSecLevel, i);
 
+	/* Remotter: level 0 alone is not enough since FreeRDP 3.34, which sets
+	 * the minimum TLS version to 1.2 by default: an unpatched Windows 7
+	 * offers only TLS 1.0, and the handshake fails before any login
+	 * (ERRCONNECT_TLS_CONNECT_FAILED). At level 0 allow TLS 1.0 again; the
+	 * highest version both sides support is still the one used. Levels 1 and
+	 * up keep FreeRDP's minimum (OpenSSL refuses TLS 1.0 there anyway). */
+	if (i == 0 &&
+	    freerdp_settings_get_uint16(rfi->clientContext.context.settings, FreeRDP_TLSMinVersion) > REMOTTER_TLS1_VERSION)
+		freerdp_settings_set_uint16(rfi->clientContext.context.settings, FreeRDP_TLSMinVersion, REMOTTER_TLS1_VERSION);
+
 	if (remmina_plugin_service->file_get_int(remminafile, "smartcard-logon", FALSE)) {
 		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_SmartcardLogon, TRUE);
 		freerdp_settings_set_bool(rfi->clientContext.context.settings, FreeRDP_RedirectSmartCards, TRUE);
