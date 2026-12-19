@@ -63,6 +63,15 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.2.5" date="2026-12-20">
+      <description>
+        <p>The login form of a Quick Connect has "Save to Saved connections"
+          instead of a "Save password" switch that could not be turned on.
+          Turn it on, and once the login succeeds the connection is in Saved
+          with its user name and password. An existing saved connection to
+          the same server is kept, not overwritten.</p>
+      </description>
+    </release>
     <release version="0.2.4" date="2026-12-09">
       <description>
         <p>Windows 7 and Windows Server 2008 R2 servers without the TLS 1.2
