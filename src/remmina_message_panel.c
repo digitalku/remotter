@@ -50,6 +50,8 @@ typedef struct
 	RemminaMessagePanelCallback response_callback;
 	void *response_callback_data;
 	GtkWidget *w[REMMINA_MESSAGE_PANEL_MAXWIDGETID];
+	/* Remotter: the label of the save switch in the auth panel */
+	GtkWidget *remotter_save_label;
 
 } RemminaMessagePanelPrivate;
 G_DEFINE_TYPE_WITH_PRIVATE (RemminaMessagePanel, remmina_message_panel, GTK_TYPE_BOX)
@@ -622,9 +624,14 @@ void remmina_message_panel_setup_auth(RemminaMessagePanel *mp, RemminaMessagePan
 	if (flags & REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD) {
 		gtk_switch_set_active(GTK_SWITCH(save_password_switch), TRUE);
 	}else  {
+		/* Remotter: a switch that can't be used is hidden, not greyed out */
 		gtk_switch_set_active(GTK_SWITCH(save_password_switch), FALSE);
 		gtk_widget_set_sensitive(GTK_WIDGET(save_password_switch), FALSE);
+		gtk_widget_hide(widget);
+		gtk_widget_set_no_show_all(widget, TRUE);
+		gtk_widget_set_no_show_all(save_password_switch, TRUE);
 	}
+	priv->remotter_save_label = widget;
 	grid_row ++;
 
 	/* Buttons, ok and cancel */
@@ -914,6 +921,27 @@ void remmina_message_panel_field_set_switch(RemminaMessagePanel *mp, int entryid
 		return;
 
 	gtk_switch_set_state(GTK_SWITCH(priv->w[entryid]), state);
+}
+
+/* Remotter: the auth panel's switch is "Save password" for a saved
+ * connection; for an unsaved one (Quick Connect, History) it saves the
+ * connection to Saved instead (remmina_protocol_widget.c) */
+void remotter_message_panel_set_save_label(RemminaMessagePanel *mp, const gchar *label, const gchar *tooltip)
+{
+	TRACE_CALL(__func__);
+	RemminaMessagePanelPrivate *priv;
+	GtkWidget *sw;
+
+	if (mp == NULL)
+		return;
+	priv = remmina_message_panel_get_instance_private(mp);
+	if (priv->remotter_save_label)
+		gtk_label_set_text(GTK_LABEL(priv->remotter_save_label), label);
+	sw = priv->w[REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD];
+	if (priv->remotter_save_label)
+		gtk_widget_set_tooltip_text(priv->remotter_save_label, tooltip);
+	if (sw)
+		gtk_widget_set_tooltip_text(sw, tooltip);
 }
 
 gboolean remmina_message_panel_field_get_switch_state(RemminaMessagePanel *mp, int entryid)

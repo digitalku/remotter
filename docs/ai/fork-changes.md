@@ -405,6 +405,36 @@ Behaviour in the edge cases:
   `remmina_application_condexit()`, so Remotter does not quit while it is
   hidden, even without a tray icon.
 
+## 3k. "Save to Saved connections" in the login form
+
+Upstream's login panel has a "Save password" switch that is greyed out for
+an unsaved connection (Quick Connect sets `disablepasswordstoring`), so it
+could never be used from Quick Connect. The owner asked for a switch that
+saves the connection instead.
+
+- `src/remmina_protocol_widget.c` / `.h`:
+  `remotter_protocol_widget_offers_save_profile()` is TRUE for an unsaved
+  connection (no filename, not `prevent_saving`: Quick Connect, History,
+  `remotter -c`), except in kiosk mode or while editing profiles is locked
+  behind the primary password. Then `remmina_protocol_widget_dialog_mt_setup()`
+  adds the save flag to the auth panel, labels the switch **Save to Saved
+  connections** (with a tooltip) and turns it off. A saved connection keeps
+  upstream's "Save password". The plugins are unchanged: with the switch on
+  they put the password into the (unsaved) profile as for "Save password".
+  `remotter_protocol_widget_save_as_profile()` says the switch was on.
+- `src/rcw.c`: `rco_remotter_save_as_profile()`, called from
+  `rco_on_connect()` (so only after the login succeeded, once per
+  connection: `cnnobj->remotter_saved_as_profile`), copies the settings into
+  a new profile (name = server when empty, `disablepasswordstoring=0`,
+  without `remotter_autodetect`), with `remmina_file_generate_filename()`;
+  when that file exists, `-2`, `-3`… is added, so an existing saved
+  connection is never overwritten. It saves it (password to the keyring or
+  encrypted), refreshes the tray menu and calls `remotter_main_reload_saved()`
+  (`src/remmina_main.c`). The open connection stays unsaved.
+- `src/remmina_message_panel.c` / `.h`: `remotter_message_panel_set_save_label()`;
+  a save switch that cannot be used (a saved profile with "Don't remember
+  passwords") is hidden instead of greyed out.
+
 ## 4. RDP and VNC only
 
 - No SSH at all: `CMakeLists.txt` declares `option(WITH_LIBSSH … OFF)` and

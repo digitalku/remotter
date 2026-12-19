@@ -58,6 +58,7 @@
 #include "remmina_message_panel.h"
 #include "remotter_error_report.h"
 #include "remmina_ext_exec.h"
+#include "remmina_icon.h"
 #include "remmina_plugin_manager.h"
 #include "remmina_pref.h"
 #include "remmina_protocol_widget.h"
@@ -189,6 +190,8 @@ typedef struct _RemminaConnectionObject {
 	gulong				deferred_open_size_allocate_handler;
 	/* Remotter: "connect" was seen once (the main window is hidden only then) */
 	gboolean			remotter_connected_once;
+	/* Remotter: "Save to Saved connections" was done for this connection */
+	gboolean			remotter_saved_as_profile;
 } RemminaConnectionObject;
 
 enum {
@@ -4856,6 +4859,70 @@ static void rcw_remotter_schedule_grow(RemminaConnectionWindow *cnnwin)
 	cnnwin->priv->remotter_grow_eventsource = g_timeout_add(300, rcw_remotter_grow_to_desktop, cnnwin);
 }
 
+/* Remotter: the user turned on "Save to Saved connections" in the auth
+ * panel of an unsaved connection (remmina_protocol_widget.c). Now that it
+ * connected, write a saved connection from it: server, protocol, resolution,
+ * user name, domain and the password (in the keyring, like any saved
+ * password). The connection itself stays unsaved, so a later change in this
+ * window does not touch the new profile. */
+static void rco_remotter_save_as_profile(RemminaConnectionObject *cnnobj)
+{
+	TRACE_CALL(__func__);
+	RemminaFile *orig = cnnobj->remmina_file;
+	RemminaFile *copy;
+	GHashTableIter iter;
+	gpointer key, value;
+	const gchar *s;
+	gchar *base;
+	gint n;
+
+	if (cnnobj->remotter_saved_as_profile || !orig || remmina_file_get_filename(orig) != NULL)
+		return;
+	if (!remotter_protocol_widget_save_as_profile(REMMINA_PROTOCOL_WIDGET(cnnobj->proto)))
+		return;
+	cnnobj->remotter_saved_as_profile = TRUE;
+
+	copy = remmina_file_new();
+	g_hash_table_iter_init(&iter, orig->settings);
+	while (g_hash_table_iter_next(&iter, &key, &value))
+		remmina_file_set_string(copy, (const gchar *)key, (const gchar *)value);
+	/* What Auto found belongs to this attempt only (remotter_error_report.c) */
+	g_hash_table_remove(copy->settings, "remotter_autodetect");
+	s = remmina_file_get_string(copy, "name");
+	if (s == NULL || *s == 0)
+		remmina_file_set_string(copy, "name", remmina_file_get_string(copy, "server"));
+	remmina_file_set_int(copy, "disablepasswordstoring", FALSE);
+
+	remmina_file_generate_filename(copy);
+	if (remmina_file_get_filename(copy) == NULL) {
+		REMMINA_WARNING("Could not save the connection to Saved: no profile folder");
+		remmina_file_free(copy);
+		return;
+	}
+	/* Never overwrite a saved connection to the same server */
+	if (g_file_test(remmina_file_get_filename(copy), G_FILE_TEST_EXISTS)) {
+		s = remmina_file_get_filename(copy);
+		base = g_str_has_suffix(s, ".remmina") ? g_strndup(s, strlen(s) - strlen(".remmina")) : g_strdup(s);
+		for (n = 2;; n++) {
+			gchar *f = g_strdup_printf("%s-%d.remmina", base, n);
+			if (!g_file_test(f, G_FILE_TEST_EXISTS)) {
+				remmina_file_set_filename(copy, f);
+				g_free(f);
+				break;
+			}
+			g_free(f);
+		}
+		g_free(base);
+	}
+	remmina_file_set_statefile(copy);
+	remmina_file_save(copy);
+	REMMINA_DEBUG("Saved the connection to %s", remmina_file_get_filename(copy));
+	remmina_file_free(copy);
+
+	remmina_icon_populate_menu();
+	remotter_main_reload_saved();
+}
+
 static void rco_on_connect(RemminaProtocolWidget *gp, RemminaConnectionObject *cnnobj)
 {
 	TRACE_CALL(__func__);
@@ -4882,6 +4949,9 @@ static void rco_on_connect(RemminaProtocolWidget *gp, RemminaConnectionObject *c
 	REMMINA_DEBUG("Saving credentials");
 	/* Save credentials */
 	remmina_file_save(cnnobj->remmina_file);
+
+	/* Remotter: "Save to Saved connections" from the auth panel */
+	rco_remotter_save_as_profile(cnnobj);
 
 	if (cnnobj->cnnwin->priv->floating_toolbar_widget)
 		gtk_widget_show(cnnobj->cnnwin->priv->floating_toolbar_widget);

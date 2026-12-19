@@ -42,6 +42,7 @@
 #include <gmodule.h>
 #include <stdlib.h>
 
+#include "remmina.h"
 #include "remmina_chat_window.h"
 #include "remmina_masterthread_exec.h"
 #include "remmina_ext_exec.h"
@@ -1607,6 +1608,30 @@ static void authpanel_mt_cb(void *user_data, int button)
 	}
 }
 
+/* Remotter: an unsaved connection (Quick Connect, History, remotter -c) has
+ * no profile to keep a password in, so its auth panel offers "Save to Saved
+ * connections" instead of "Save password": rco_on_connect() in rcw.c then
+ * makes a saved connection from it. Not in kiosk mode, nor while editing
+ * profiles is locked behind the primary password. */
+gboolean remotter_protocol_widget_offers_save_profile(RemminaProtocolWidget *gp)
+{
+	RemminaFile *remminafile = gp->priv->remmina_file;
+
+	if (remminafile == NULL || remmina_file_get_filename(remminafile) != NULL || remminafile->prevent_saving)
+		return FALSE;
+	if (kioskmode)
+		return FALSE;
+	if (remmina_pref.use_primary_password && remmina_pref.lock_edit)
+		return FALSE;
+	return TRUE;
+}
+
+/* Remotter: TRUE when the user turned on "Save to Saved connections" */
+gboolean remotter_protocol_widget_save_as_profile(RemminaProtocolWidget *gp)
+{
+	return remotter_protocol_widget_offers_save_profile(gp) && gp->priv->save_password;
+}
+
 static gboolean remmina_protocol_widget_dialog_mt_setup(gpointer user_data)
 {
 	struct remmina_protocol_widget_dialog_mt_data_t *d = (struct remmina_protocol_widget_dialog_mt_data_t *)user_data;
@@ -1621,15 +1646,26 @@ static gboolean remmina_protocol_widget_dialog_mt_setup(gpointer user_data)
 	mp = remmina_message_panel_new();
 
 	if (d->dtype == RPWDT_AUTH) {
-		if (d->pflags & REMMINA_MESSAGE_PANEL_FLAG_USERNAME) {
+		/* Remotter: see remotter_protocol_widget_offers_save_profile() */
+		gboolean save_profile = remotter_protocol_widget_offers_save_profile(d->gp);
+		unsigned pflags = d->pflags;
+
+		if (save_profile)
+			pflags |= REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD;
+		if (pflags & REMMINA_MESSAGE_PANEL_FLAG_USERNAME) {
 			remmina_message_panel_field_set_string(mp, REMMINA_MESSAGE_PANEL_USERNAME, d->default_username);
 		}
-		remmina_message_panel_setup_auth(mp, authpanel_mt_cb, d, d->title, d->strpasswordlabel, d->pflags);
+		remmina_message_panel_setup_auth(mp, authpanel_mt_cb, d, d->title, d->strpasswordlabel, pflags);
 		remmina_message_panel_field_set_string(mp, REMMINA_MESSAGE_PANEL_USERNAME, d->default_username);
-		if (d->pflags & REMMINA_MESSAGE_PANEL_FLAG_DOMAIN)
+		if (pflags & REMMINA_MESSAGE_PANEL_FLAG_DOMAIN)
 			remmina_message_panel_field_set_string(mp, REMMINA_MESSAGE_PANEL_DOMAIN, d->default_domain);
 		remmina_message_panel_field_set_string(mp, REMMINA_MESSAGE_PANEL_PASSWORD, d->default_password);
-		if (d->pflags & REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD)
+		if (save_profile) {
+			/* Off until the user asks: not every Quick Connect is kept */
+			remmina_message_panel_field_set_switch(mp, REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD, FALSE);
+			remotter_message_panel_set_save_label(mp, _("Save to Saved connections"),
+							      _("Once connected, keep this connection in Saved with this user name and password"));
+		} else if (pflags & REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD)
 			remmina_message_panel_field_set_switch(mp, REMMINA_MESSAGE_PANEL_FLAG_SAVEPASSWORD, (d->default_password == NULL || d->default_password[0] == 0) ? FALSE: TRUE);
 	} else if (d->dtype == RPWDT_QUESTIONYESNO) {
 		remmina_message_panel_setup_question(mp, d->title, authpanel_mt_cb, d, FALSE);

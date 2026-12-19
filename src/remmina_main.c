@@ -886,6 +886,14 @@ void remmina_main_on_action_connection_external_tools(GSimpleAction *action, GVa
 	remmina_external_tools_from_filename(remminamain, remminamain->priv->selected_filename);
 }
 
+/* Remotter: rcw.c saved a connection ("Save to Saved connections") */
+void remotter_main_reload_saved(void)
+{
+	TRACE_CALL(__func__);
+	if (remminamain)
+		remmina_main_load_files();
+}
+
 static void remmina_main_file_editor_destroy(GtkWidget *widget, gpointer user_data)
 {
 	TRACE_CALL(__func__);

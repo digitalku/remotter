@@ -38,7 +38,8 @@ Read this file, then `docs/ai/fork-changes.md` before changing anything.
   VNC copies text only.
 - **History, Saved, Default user.** Under the quick connect form, History
   (default tab, every Quick Connect) and Saved (profiles); a History entry can
-  be saved as a profile. Preferences → Login sets a user name and password
+  be saved as a profile, and the login form of an unsaved connection has
+  "Save to Saved connections" (saved once the login succeeds). Preferences → Login sets a user name and password
   per protocol that Quick Connect and History use.
 - **Preferences → Login → "Enter the RDP login in Remotter" (on by
   default).** On: Remotter's credentials form / default user, with NLA.

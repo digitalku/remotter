@@ -74,6 +74,8 @@ void remmina_message_panel_setup_error(RemminaMessagePanel *mp, const gchar *hea
 void remmina_message_panel_setup_question(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data, gboolean accept);
 void remmina_message_panel_setup_prompt(RemminaMessagePanel *mp, const gchar *message, RemminaMessagePanelCallback response_callback, gpointer response_callback_data);
 void remmina_message_panel_setup_auth(RemminaMessagePanel *mp, RemminaMessagePanelCallback response_callback, gpointer response_callback_data, const gchar *title, const gchar *password_prompt, unsigned flags);
+/* Remotter: change the label and tooltip of the auth panel's save switch */
+void remotter_message_panel_set_save_label(RemminaMessagePanel *mp, const gchar *label, const gchar *tooltip);
 void remmina_message_panel_setup_auth_x509(RemminaMessagePanel *mp, RemminaMessagePanelCallback response_callback, gpointer response_callback_data);
 void remmina_message_panel_focus_auth_entry(RemminaMessagePanel *mp);
 void remmina_message_panel_field_set_string(RemminaMessagePanel *mp, int entryid, const gchar *text);

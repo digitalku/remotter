@@ -159,6 +159,9 @@ gchar *remmina_protocol_widget_get_username(RemminaProtocolWidget *gp);
 gchar *remmina_protocol_widget_get_password(RemminaProtocolWidget *gp);
 gchar *remmina_protocol_widget_get_domain(RemminaProtocolWidget *gp);
 gboolean remmina_protocol_widget_get_savepassword(RemminaProtocolWidget *gp);
+/* Remotter: "Save to Saved connections" in the auth panel of an unsaved connection */
+gboolean remotter_protocol_widget_offers_save_profile(RemminaProtocolWidget *gp);
+gboolean remotter_protocol_widget_save_as_profile(RemminaProtocolWidget *gp);
 gchar *remmina_protocol_widget_get_cacert(RemminaProtocolWidget *gp);
 gchar *remmina_protocol_widget_get_cacrl(RemminaProtocolWidget *gp);
 gchar *remmina_protocol_widget_get_clientcert(RemminaProtocolWidget *gp);

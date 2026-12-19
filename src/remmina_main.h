@@ -131,6 +131,8 @@ gboolean remmina_main_set_as_default_client(void);
 /* Remotter: hide the main window while connected (Preferences → General) */
 void remotter_main_hide_for_connection(void);
 void remotter_main_restore_after_connections(void);
+/* Remotter: reload the Saved list (a connection was saved from elsewhere) */
+void remotter_main_reload_saved(void);
 void remmina_main_on_action_application_mpchange(GSimpleAction *action, GVariant *param, gpointer data);
 void remmina_main_on_action_application_plugins(GSimpleAction *action, GVariant *param, gpointer data);
 void remmina_main_on_action_application_dark_theme(GSimpleAction *action, GVariant *param, gpointer data);
